@@ -1,6 +1,5 @@
 node_modules/
 dist/
-build/
 .env
 .hallmark/
 tools/*.log
