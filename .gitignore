@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.env
+.hallmark/
+tools/*.log
+tools/*.err
+tools/*.pid
+tools/cache-*.json
+tools/*-v1.json
+tools/theory-*.txt

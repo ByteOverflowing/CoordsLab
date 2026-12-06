@@ -1,0 +1,78 @@
+{
+  "name": "coordslab",
+  "version": "1.0.0",
+  "description": "Chess game analyzer, opening repertoire builder and trainer (Electron + Stockfish).",
+  "main": "main.js",
+  "scripts": {
+    "start": "bash run.sh",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win",
+    "dist": "electron-builder --linux --win"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "stockfish": "^19.0.1",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "chessground": "^9.2.1",
+    "electron": "37.10.3",
+    "electron-builder": "^24.13.3"
+  },
+  "author": "CoordsLab",
+  "build": {
+    "appId": "app.coordslab",
+    "productName": "CoordsLab",
+    "copyright": "CoordsLab",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lan.js",
+      "lichess.js",
+      "package.json",
+      "renderer/**/*",
+      "repertoires/**/*",
+      "node_modules/chess.js/**/*",
+      "node_modules/ws/**/*",
+      "node_modules/stockfish/package.json",
+      "node_modules/stockfish/bin/stockfish-19-lite-single.*",
+      "node_modules/stockfish/bin/stockfish-19-single.*",
+      "!**/*.map"
+    ],
+    "asarUnpack": [
+      "node_modules/stockfish/bin/*"
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Game",
+      "icon": "build/icon.png",
+      "artifactName": "CoordsLab-${version}-linux-x64.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon-256.png",
+      "signAndEditExecutable": false,
+      "artifactName": "CoordsLab-${version}-windows-x64.${ext}"
+    }
+  }
+}

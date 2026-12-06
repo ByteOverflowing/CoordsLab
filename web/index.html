@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CoordsLab: descarga gratis para Windows y Linux</title>
+    <meta
+      name="description"
+      content="Programa gratuito para analizar partidas con Stockfish, seguir en vivo los broadcasts de Lichess, generar repertorios, entrenar finales y puzzles, y jugar en Lichess. En español, inglés, portugués y francés. Para Windows y Linux."
+    />
+    <link rel="icon" href="img/icon.png" type="image/png" />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="container">
+        <a class="wordmark" href="#inicio" aria-label="CoordsLab, inicio">
+          <img class="wordmark-mark" src="img/logo-mark.png" width="38" height="38" alt="" />
+          <span>Coords<span class="wordmark-lab">Lab</span></span>
+        </a>
+        <nav class="nav-links" aria-label="Descargas">
+          <a href="#descargar" data-platform="linux">Linux</a>
+          <a href="#descargar" data-platform="windows">Windows</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="inicio">
+      <section class="hero band" aria-labelledby="hero-title">
+        <div class="container">
+          <div class="hero-copy">
+            <h1 id="hero-title">Tu laboratorio de ajedrez, gratis</h1>
+            <p class="lead">Revisa partidas, construye repertorios y entrena finales con Stockfish en tu equipo.</p>
+            <div class="hero-actions">
+              <a class="button button-solid" href="#descargar" data-platform="linux">Descargar para Linux</a>
+              <a class="button button-line" href="#descargar" data-platform="windows">Descargar para Windows</a>
+            </div>
+          </div>
+          <div class="hero-stage">
+            <span class="slab slab-a depth depth-1" aria-hidden="true"></span>
+            <span class="slab slab-b depth depth-3" aria-hidden="true"></span>
+            <figure class="shot depth depth-2">
+              <img
+                src="img/analysis.webp"
+                width="1400"
+                height="900"
+                alt="Pantalla de análisis del programa: tablero, barra de evaluación y la revisión de una partida con jugadas brillantes marcadas."
+                fetchpriority="high"
+              />
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="analysis band band-peach" id="analisis" aria-labelledby="analysis-title">
+        <div class="container grid">
+          <div class="stage">
+            <span class="slab depth depth-3" aria-hidden="true"></span>
+            <figure class="shot depth depth-1">
+              <img
+                src="img/analysis.webp"
+                width="1400"
+                height="900"
+                loading="lazy"
+                alt="Revisión de una partida: la gráfica de ventaja, la precisión de cada bando y el recuento de jugadas brillantes, errores y errores graves."
+              />
+            </figure>
+          </div>
+          <div class="copy">
+            <h2 id="analysis-title">Cada jugada con su veredicto</h2>
+            <p class="lead">Revisa cualquier PGN con Stockfish: jugadas brillantes, errores y una gráfica de la ventaja.</p>
+            <p>Guarda las revisiones y comenta cada jugada con clic derecho.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="live band" id="envivo" aria-labelledby="live-title">
+        <div class="container grid">
+          <div class="copy">
+            <h2 id="live-title">Los broadcasts de Lichess, en tu tablero</h2>
+            <p class="lead">Sigue el campeonato del mundo y los grandes torneos jugada a jugada, con los relojes corriendo.</p>
+            <ul class="facts">
+              <li>Cada jugada se clasifica sola: brillante, imprecisión, error…</li>
+              <li>Retrocede o prueba variantes sobre el tablero con Stockfish y vuelve a la partida con un clic.</li>
+              <li>Flechas del motor con interruptor, y una tarjeta con el resultado cuando acaba la partida.</li>
+            </ul>
+          </div>
+          <div class="stage">
+            <span class="slab depth depth-3" aria-hidden="true"></span>
+            <figure class="shot depth depth-1">
+              <img
+                src="img/live.webp"
+                width="1440"
+                height="900"
+                loading="lazy"
+                alt="Pestaña En vivo con una ronda del London Chess Classic: tablero con relojes, barra de evaluación, jugadas clasificadas y el botón de volver a la partida en vivo."
+              />
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="repertoire band band-purple" id="repertorios" aria-labelledby="repertoire-title">
+        <div class="container grid">
+          <div class="head">
+            <h2 id="repertoire-title">Tu repertorio, generado desde la posición que elijas</h2>
+            <p class="lead">Juega d4 e5 c4 en el tablero y pulsa Generar. Lichess propone, Stockfish descarta las dudosas.</p>
+          </div>
+          <ul class="facts">
+            <li>23 aperturas en el catálogo, o empieza desde cero.</li>
+            <li>Rivales de tu nivel: usa tu Elo de Lichess o el de otra persona.</li>
+            <li>Cada jugada trae su porcentaje, sus partidas y su evaluación.</li>
+          </ul>
+          <div class="shots">
+            <figure class="shot shot-tree depth depth-1">
+              <img
+                src="img/repertoire.webp"
+                width="1400"
+                height="900"
+                loading="lazy"
+                alt="Constructor de repertorios con el árbol del Gambito de dama y la base de datos de maestros."
+              />
+            </figure>
+            <figure class="shot shot-dialog depth depth-3">
+              <img
+                src="img/generator.png"
+                width="484"
+                height="798"
+                loading="lazy"
+                alt="Asistente para generar repertorios: apertura, fuente de datos, nivel de los rivales, estilo y tamaño."
+              />
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="train band band-olive" id="entrenar" aria-labelledby="train-title">
+        <div class="container grid">
+          <div class="statement">
+            <h2 id="train-title">40 finales con teoría</h2>
+            <p class="lead">Cada final explica la idea, el plan y los errores típicos, y se practica contra Stockfish.</p>
+          </div>
+          <div class="pair">
+            <figure class="shot shot-endgames depth depth-1">
+              <img
+                src="img/endgames.webp"
+                width="1400"
+                height="900"
+                loading="lazy"
+                alt="Práctica de la posición de Lucena con la lista de finales y su teoría a la derecha."
+              />
+            </figure>
+            <figure class="shot shot-puzzles depth depth-3">
+              <img
+                src="img/puzzles.webp"
+                width="1400"
+                height="900"
+                loading="lazy"
+                alt="Modo de tres vidas de los puzzles de Lichess con el reloj, las vidas y el contador de resueltos."
+              />
+            </figure>
+          </div>
+          <div class="modes">
+            <div>
+              <h3>Puzzles clásicos</h3>
+              <p>Sin reloj, con pista, solución y racha.</p>
+            </div>
+            <div>
+              <h3>Carrera</h3>
+              <p>Resuelve los que puedas antes del tiempo. Cada fallo cuesta 10 segundos.</p>
+            </div>
+            <div>
+              <h3>Tres vidas</h3>
+              <p>Pierdes si se acaba el tiempo o gastas las tres vidas antes.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="profile band" id="perfil" aria-labelledby="profile-title">
+        <div class="container grid">
+          <div class="panel">
+            <figure class="shot depth depth-2">
+              <img
+                src="img/profile.webp"
+                width="452"
+                height="872"
+                loading="lazy"
+                alt="Perfil del jugador: gráfico de pentágono con apertura, táctica, finales, conversión y defensa."
+              />
+            </figure>
+          </div>
+          <div class="copy">
+            <h2 id="profile-title">Un pentágono por formato</h2>
+            <p class="lead">Descarga tus últimas 20 partidas puntuadas de bullet, blitz, rápidas y clásicas, y Stockfish mide cada área.</p>
+            <ul class="axes-list">
+              <li>Apertura</li>
+              <li>Táctica</li>
+              <li>Finales</li>
+              <li>Conversión</li>
+              <li>Defensa</li>
+            </ul>
+            <p>Tu punto más débil te lleva directo a la pestaña que lo entrena.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="play band band-blue" id="jugar" aria-labelledby="play-title">
+        <div class="container">
+          <h2 id="play-title">Juega como quieras</h2>
+          <ul class="rows">
+            <li>
+              <strong>Contra Stockfish</strong>
+              <span>Del nivel 800 al máximo.</span>
+            </li>
+            <li>
+              <strong>En red local</strong>
+              <span>Con un amigo en tu casa.</span>
+            </li>
+            <li>
+              <strong>En Lichess</strong>
+              <span>Partidas reales con relojes y Elo.</span>
+            </li>
+            <li>
+              <strong>A ciegas</strong>
+              <span>Las piezas desaparecen. Escribe tus jugadas.</span>
+            </li>
+            <li>
+              <strong>Con tu entrenador</strong>
+              <span>Mira tu partida en directo, con flechas.</span>
+            </li>
+            <li>
+              <strong>En tu idioma</strong>
+              <span>Español, English, Português y Français.</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="download band band-coral" id="descargar" aria-labelledby="download-title">
+        <div class="container">
+          <div class="head">
+            <h2 id="download-title">Descárgalo gratis</h2>
+            <p class="lead">Sin cuenta ni anuncios. Solo necesitas Lichess si quieres jugar allí.</p>
+          </div>
+          <div class="platforms">
+            <article class="platform">
+              <h3>Linux</h3>
+              <p class="file" data-file="linux">CoordsLab-1.0.0-linux-x64.AppImage, 130 MB</p>
+              <ol class="steps">
+                <li>Dale permiso de ejecución al archivo.</li>
+                <li>Haz doble clic o ejecútalo desde la terminal.</li>
+              </ol>
+              <a class="button button-solid" href="downloads/CoordsLab-1.0.0-linux-x64.AppImage" download data-platform="linux" data-link="linux">Descargar para Linux</a>
+            </article>
+            <article class="platform">
+              <h3>Windows</h3>
+              <p class="file" data-file="windows">CoordsLab-1.0.0-windows-x64.zip, 130 MB</p>
+              <ol class="steps">
+                <li>Descomprime el archivo ZIP.</li>
+                <li>Abre CoordsLab.exe.</li>
+              </ol>
+              <a class="button button-solid" href="downloads/CoordsLab-1.0.0-windows-x64.zip" download data-platform="windows" data-link="windows">Descargar para Windows</a>
+            </article>
+          </div>
+          <p class="note">Versión de 64 bits. En Windows puede aparecer el aviso de SmartScreen porque el programa aún no está firmado.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container">
+        <a class="wordmark" href="#inicio">
+          <img class="wordmark-mark" src="img/logo-mark.png" width="38" height="38" alt="" />
+          <span>Coords<span class="wordmark-lab">Lab</span></span>
+        </a>
+        <p>Funciona con Stockfish, chess.js y la API pública de Lichess.</p>
+      </div>
+    </footer>
+
+    <script src="js/main.js" defer></script>
+  </body>
+</html>
