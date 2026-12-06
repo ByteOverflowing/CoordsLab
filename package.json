@@ -1,6 +1,6 @@
 {
   "name": "coordslab",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Chess game analyzer, opening repertoire builder and trainer (Electron + Stockfish).",
   "main": "main.js",
   "scripts": {
