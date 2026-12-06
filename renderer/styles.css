@@ -2338,13 +2338,15 @@ canvas.graph {
 
 .bc-livebar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   min-height: 36px;
 }
 
+/* Full width, so the arrows switch always sits on the row below the back button. */
 .bc-livebar .bc-back {
-  flex: 1;
+  flex: 1 1 100%;
 }
 
 .bc-final {
@@ -2373,7 +2375,6 @@ canvas.graph {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
   flex: none;
   font-size: 12.5px;
   color: var(--text-2);
