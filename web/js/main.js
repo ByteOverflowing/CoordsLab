@@ -13,9 +13,9 @@
   const root = document.documentElement;
   root.classList.add('motion');
 
-  // ---- word-by-word headings ----
-  for (const heading of document.querySelectorAll('main section:not(.hero) h2')) {
-    const text = heading.textContent.trim();
+  // ---- word-by-word headings (re-split when the page language changes) ----
+  const splitHeading = (heading) => {
+    const text = (heading.dataset.i18n ? heading.textContent : heading.getAttribute('aria-label') ?? heading.textContent).trim();
     heading.setAttribute('aria-label', text);
     heading.classList.add('split');
     heading.replaceChildren(
@@ -28,7 +28,16 @@
         return i < all.length - 1 ? [span, document.createTextNode(' ')] : [span];
       })
     );
-  }
+  };
+  const headings = document.querySelectorAll('main section:not(.hero) h2');
+  for (const heading of headings) splitHeading(heading);
+  document.addEventListener('coordslab:lang', () => {
+    for (const heading of headings) {
+      // The translation script has just replaced the heading text with plain text.
+      heading.removeAttribute('aria-label');
+      splitHeading(heading);
+    }
+  });
 
   // ---- fade-in on enter ----
   const targets = document.querySelectorAll(

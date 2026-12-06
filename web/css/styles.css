@@ -224,6 +224,31 @@ h3 {
 .nav-links {
   display: flex;
   gap: var(--space-xl);
+  margin-inline-start: auto;
+  margin-inline-end: var(--space-lg);
+}
+
+.lang {
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-2);
+  background: transparent;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-pill);
+  padding: var(--space-3xs) var(--space-sm);
+  cursor: pointer;
+  transition: border-color var(--dur-short) var(--ease-out);
+}
+
+.lang:hover,
+.lang:focus-visible {
+  border-color: var(--color-accent);
+}
+
+.lang option {
+  color: var(--color-ink);
+  background: var(--color-paper-2);
 }
 
 .nav-links a {
@@ -851,4 +876,15 @@ h3 {
 .motion .split.in .w {
   opacity: 1;
   translate: 0 0;
+}
+
+/* The hero already offers both downloads, so on narrow screens the nav keeps only the language selector. */
+@media (max-width: 40rem) {
+  .nav-links {
+    display: none;
+  }
+
+  .lang {
+    margin-inline-start: auto;
+  }
 }
