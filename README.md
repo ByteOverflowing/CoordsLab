@@ -31,3 +31,15 @@ Every tab is a class with `activate()`/`deactivate()` (and optionally `canDrag`,
 - `npm run dist:linux` builds an AppImage and `npm run dist:win` a portable Windows ZIP into `dist/` (electron-builder; configuration in the `build` key of `package.json`). Building on the target system gives the most reliable result; Windows builds made on Linux have no embedded .exe icon.
 - `node tools/publish-downloads.js` copies the installers to `web/downloads/` and writes their names and sizes into `web/index.html`.
 - `web/` is the static download page (HTML, CSS and a few lines of JS, no build step). Serve it with any static host, or locally with `python3 -m http.server --directory web`.
+
+## License
+
+CoordsLab is free software under the [GNU General Public License v3.0 or later](LICENSE). It bundles and builds on third-party work that keeps its own license:
+
+| Component | License |
+|---|---|
+| [Stockfish](https://stockfishchess.org/) (engine) | GPL-3.0 |
+| [chessground](https://github.com/lichess-org/chessground) (piece images, cburnett set) | GPL-3.0-or-later |
+| [chess.js](https://github.com/jhlywa/chess.js) | BSD-2-Clause |
+| [ws](https://github.com/websockets/ws) | MIT |
+| Bricolage Grotesque, Lexend and Hanken Grotesk fonts | SIL OFL 1.1 |
