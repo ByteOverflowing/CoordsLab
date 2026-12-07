@@ -33,15 +33,15 @@
             <svg viewBox="0 0 24 24"><path d="M3 20.5h18" /><path d="M4 16l4.6-6 3.9 3.2L19.5 5" /><circle cx="19.5" cy="5" r="1.2" /></svg>
             <span data-i18n>Análisis</span>
           </button>
-          <button data-tab="repertoire" title="Repertorio">
+          <button data-tab="repertoire" data-more title="Repertorio">
             <svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.2" /><circle cx="6" cy="19" r="2.2" /><circle cx="18" cy="9" r="2.2" /><path d="M6 7.2v9.6" /><path d="M18 11.2c0 4.3-12 2.2-12 5.4" /></svg>
             <span data-i18n>Repertorio</span>
           </button>
-          <button data-tab="train" title="Entrenar">
+          <button data-tab="train" data-more title="Entrenar">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.6" /><circle cx="12" cy="12" r="1" fill="currentColor" /></svg>
             <span data-i18n>Entrenar</span>
           </button>
-          <button data-tab="endgames" title="Finales">
+          <button data-tab="endgames" data-more title="Finales">
             <svg viewBox="0 0 24 24"><path d="M5 20.5h14" /><path d="M8 20.5l1.2-6.2h5.6l1.2 6.2" /><path d="M12 14.3V9" /><circle cx="12" cy="6.4" r="2.4" /></svg>
             <span data-i18n>Finales</span>
           </button>
@@ -49,20 +49,25 @@
             <svg viewBox="0 0 24 24"><path d="M5 6h4.2a2.3 2.3 0 1 1 4.6 0H18v4.2a2.3 2.3 0 1 0 0 4.6V19H5z" /></svg>
             <span data-i18n>Puzzles</span>
           </button>
-          <button data-tab="profile" title="Perfil">
+          <button data-tab="profile" data-more title="Perfil">
             <svg viewBox="0 0 24 24"><path d="M12 3.5l8 5.8-3 9.2H7l-3-9.2z" /><path d="M12 8.5l3.8 2.8-1.4 4.2H9.6l-1.4-4.2z" /></svg>
             <span data-i18n>Perfil</span>
           </button>
-          <button data-tab="play" title="Jugar">
+          <button data-tab="play" data-more title="Jugar">
             <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M10 8.2v7.6l6-3.8z" /></svg>
             <span data-i18n>Jugar</span>
           </button>
-          <button data-tab="classroom" title="Aula">
+          <button data-tab="classroom" data-more title="Aula">
             <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="11.5" rx="2" /><path d="M12 15.5V20M8 20h8" /></svg>
             <span data-i18n>Aula</span>
           </button>
+          <button id="moreBtn" aria-haspopup="true" aria-expanded="false" title="Más">
+            <svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="18.5" cy="12" r="1.5" fill="currentColor" /></svg>
+            <span data-i18n>Más</span>
+          </button>
         </div>
       </nav>
+      <div id="moreSheet" role="menu" hidden></div>
 
       <main id="stage">
         <div class="player-bar" id="playerTop"></div>
@@ -86,6 +91,12 @@
           <div id="userBar">
             <div class="user-avatar" id="userAvatar">👤</div>
             <span id="userName" data-i18n>Anónimo</span>
+            <button id="boardToggle" class="gear" title="Mostrar u ocultar el tablero" aria-label="Mostrar u ocultar el tablero" aria-pressed="false">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.5" y="3.5" width="17" height="17" rx="2"></rect>
+                <path d="M12 3.5v17M3.5 12h17"></path>
+              </svg>
+            </button>
             <button id="settingsBtn" class="gear" title="Configuración" aria-label="Configuración">
               <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="3.2"></circle>

@@ -365,14 +365,29 @@ function applyTheme(theme) {
 }
 ctx.applyTheme = applyTheme;
 
+// Phones: the less used sections live in a sheet opened from the "More" button.
+const moreBtn = document.getElementById('moreBtn');
+const moreSheet = document.getElementById('moreSheet');
+function setMoreOpen(open) {
+  moreSheet.hidden = !open;
+  moreBtn.setAttribute('aria-expanded', String(open));
+}
+for (const source of document.querySelectorAll('#tabs [data-more]')) moreSheet.append(source.cloneNode(true));
+moreBtn.addEventListener('click', () => setMoreOpen(moreSheet.hidden));
+document.addEventListener('pointerdown', (event) => {
+  if (!moreSheet.hidden && !moreSheet.contains(event.target) && !moreBtn.contains(event.target)) setMoreOpen(false);
+});
+
 function switchTab(name) {
   const [title, subtitle] = PANEL_TITLES[name] ?? [name, ''];
   document.getElementById('panelTitle').textContent = title;
   document.getElementById('panelSub').textContent = subtitle;
   ctx.activeMode?.deactivate?.();
-  for (const button of document.querySelectorAll('#tabs button')) {
+  for (const button of document.querySelectorAll('#tabs button[data-tab], #moreSheet button')) {
     button.classList.toggle('active', button.dataset.tab === name);
   }
+  document.getElementById('moreBtn').classList.toggle('active', Boolean(document.querySelector(`#tabs [data-more][data-tab="${name}"]`)));
+  setMoreOpen(false);
   for (const pane of document.querySelectorAll('.tab-pane')) {
     pane.classList.toggle('active', pane.id === `pane-${name}`);
   }
@@ -381,7 +396,14 @@ function switchTab(name) {
 }
 ctx.switchTab = switchTab;
 
-for (const button of document.querySelectorAll('#tabs button')) {
+// Phones: lists and trees need the whole screen, so the board can be folded away.
+const boardToggle = document.getElementById('boardToggle');
+boardToggle.addEventListener('click', () => {
+  const hidden = document.getElementById('app').classList.toggle('board-hidden');
+  boardToggle.setAttribute('aria-pressed', String(hidden));
+});
+
+for (const button of document.querySelectorAll('#tabs button[data-tab], #moreSheet button')) {
   button.addEventListener('click', () => switchTab(button.dataset.tab));
 }
 
