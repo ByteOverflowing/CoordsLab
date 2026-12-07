@@ -1,5 +1,8 @@
-const crypto = require('crypto');
-const http = require('http');
+// Loaded with require() by the desktop app and with a plain <script> by the web app (which replaces login()).
+(function (root) {
+// Only the desktop login needs these Node modules.
+const crypto = typeof require === 'function' ? require('crypto') : null;
+const http = typeof require === 'function' ? require('http') : null;
 
 const CLIENT_ID = 'coordslab';
 const SCOPES = 'board:play preference:read';
@@ -80,6 +83,11 @@ class Lichess {
       });
     });
 
+    return this.exchangeCode({ code, verifier, redirectUri });
+  }
+
+  /** Last step of the login: trades the authorization code for a token and starts the event stream. */
+  async exchangeCode({ code, verifier, redirectUri }) {
     const response = await this.fetch(`${this.baseUrl}/api/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -526,4 +534,6 @@ class Lichess {
   }
 }
 
-module.exports = { Lichess };
+if (typeof module !== 'undefined' && module.exports) module.exports = { Lichess };
+else root.CoordsLichess = { Lichess };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

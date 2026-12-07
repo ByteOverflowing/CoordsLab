@@ -1,3 +1,4 @@
+import './platform/bootstrap.js';
 import { Chess } from '../node_modules/chess.js/dist/esm/chess.js';
 import { Board } from './core/board.js';
 import { Engine, formatScore, scoreToCp, winPercent } from './core/engine.js';

@@ -32,6 +32,12 @@ Every tab is a class with `activate()`/`deactivate()` (and optionally `canDrag`,
 - `node tools/publish-downloads.js` copies the installers to `web/downloads/` and writes their names and sizes into `web/index.html`.
 - `web/` is the static download page (HTML, CSS and a few lines of JS, no build step). Serve it with any static host, or locally with `python3 -m http.server --directory web`.
 
+## Web app (PWA)
+
+The same interface runs in a browser. `renderer/platform/web-api.js` implements the `window.api` bridge that `preload.js` provides on the desktop: Stockfish runs in a Web Worker, data lives in IndexedDB and Lichess is called directly. `renderer/platform/bootstrap.js` (the first import of `app.js`) loads it only when `window.api` is missing. Playing over a local network is not available there.
+
+`node tools/build-web-app.js [outDir]` builds the website and the app (`<out>/app/`) into one folder; the `Deploy website` workflow runs it and publishes the result to GitHub Pages.
+
 ## License
 
 CoordsLab is free software under the [GNU General Public License v3.0 or later](LICENSE). It bundles and builds on third-party work that keeps its own license:

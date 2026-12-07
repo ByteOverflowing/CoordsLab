@@ -8,3 +8,4 @@ tools/*.pid
 tools/cache-*.json
 tools/*-v1.json
 tools/theory-*.txt
+_site/
