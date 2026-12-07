@@ -3,6 +3,7 @@ import { parseBroadcastPgn } from '../lib/broadcast.js';
 import { PlayersPanel } from './live-players.js';
 import { anonymousAvatar, el } from '../core/util.js';
 import { locale, t } from '../core/i18n.js';
+import { eloNote } from '../lib/elo.js';
 
 const POLL_MS = 4000;
 
@@ -430,6 +431,10 @@ export class LiveMode {
 
   gameRow(game) {
     const h = game.headers;
+    const gainTag = (side) => {
+      const note = eloNote(h, side);
+      return note ? el('span', { className: `elo-gain ${note.tone}`, title: note.title }, note.text) : null;
+    };
     const player = (side) =>
       el(
         'div',
@@ -437,7 +442,8 @@ export class LiveMode {
         this.avatar(game, side),
         h[`${side}Title`] ? el('span', { className: 'utitle' }, h[`${side}Title`]) : null,
         h[side] ?? '?',
-        el('span', { className: 'muted' }, h[`${side}Elo`] ? ` ${h[`${side}Elo`]}` : '')
+        el('span', { className: 'muted' }, h[`${side}Elo`] ? ` ${h[`${side}Elo`]}` : ''),
+        gainTag(side)
       );
     const status = game.finished
       ? el('span', { className: 'bc-score' }, resultLabel(h.Result))
@@ -481,7 +487,10 @@ export class LiveMode {
         { className: `bc-res-player${winner === name ? ' is-winner' : ''}` },
         this.avatar(game, name, 'bc-res-photo'),
         el('div', { className: 'bc-res-name' }, h[`${name}Title`] ? el('span', { className: 'utitle' }, h[`${name}Title`]) : null, h[name] ?? '?'),
-        el('div', { className: 'muted' }, h[`${name}Elo`] ?? ''),
+        el('div', { className: 'muted' }, h[`${name}Elo`] ?? '', ' ', (() => {
+          const note = eloNote(h, name);
+          return note ? el('span', { className: `elo-gain ${note.tone}`, title: note.title }, note.text) : null;
+        })()),
         el('div', { className: 'bc-res-score' }, score[index])
       );
     const overlay = el(

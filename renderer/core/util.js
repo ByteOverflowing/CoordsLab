@@ -16,6 +16,21 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+/**
+ * Scrolls only the nearest scrollable container so `node` is visible. Unlike Element.scrollIntoView it never
+ * scrolls the page itself (body is overflow:hidden but can still be scrolled by script, which shifts the whole UI).
+ */
+export function scrollWithin(node) {
+  for (let box = node.parentElement; box && box !== document.body; box = box.parentElement) {
+    if (box.scrollHeight <= box.clientHeight || !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) continue;
+    const rect = node.getBoundingClientRect();
+    const view = box.getBoundingClientRect();
+    if (rect.top < view.top) box.scrollTop += rect.top - view.top;
+    else if (rect.bottom > view.bottom) box.scrollTop += rect.bottom - view.bottom;
+    return;
+  }
+}
+
 export function uid() {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }

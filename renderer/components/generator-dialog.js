@@ -1,3 +1,4 @@
+import { t } from '../core/i18n.js';
 import { el } from '../core/util.js';
 import { OPENINGS, eloRangeLabel } from '../lib/openings.js';
 import { SIZES, STYLES } from '../lib/repertoire-generator.js';
@@ -53,7 +54,13 @@ export function askGenerator({ repertoire, pathLabel, defaultElo, loggedIn }) {
     const eloInput = el('input', { className: 'field', type: 'number', min: '400', max: '3000', value: String(defaultElo), oninput: refresh });
     const eloRange = el('div', { className: 'muted', style: 'font-size:12px' });
     const speedSelect = el('select', { className: 'field' }, SPEED_OPTIONS.map(([value, label]) => el('option', { value }, label)));
-    const styleSelect = el('select', { className: 'field' }, Object.entries(STYLES).map(([value, style]) => el('option', { value, selected: value === 'balanced' }, `Estilo: ${style.label.toLowerCase()}`)));
+    const styleSelect = el('select', { className: 'field', onchange: refresh }, Object.entries(STYLES).map(([value, style]) => el('option', { value, selected: value === 'balanced' }, `Estilo: ${style.label.toLowerCase()}`)));
+    const STYLE_HELP = {
+      solid: 'Sólido: prefiere jugadas que acaban en más tablas y que el motor valora mejor. Menos riesgo, menos partidas decisivas.',
+      balanced: 'Equilibrado: reparte el peso a partes iguales entre lo más jugado, lo que más puntúa y la valoración del motor.',
+      aggressive: 'Agresivo: prefiere jugadas con pocas tablas (partidas decisivas) y da la mitad de peso al motor. Más complicaciones y algo más de riesgo.',
+    };
+    const styleHelp = el('div', { className: 'muted', style: 'font-size:12px' });
     const sizeSelect = el('select', { className: 'field' }, Object.entries(SIZES).map(([value, size]) => el('option', { value, selected: value === 'medium' }, `Tamaño: ${size.label.toLowerCase()} (${SIZE_TIME[value]})`)));
 
     const currentBlock = radio('current', repertoire ? `Desde la posición actual de «${repertoire.name}»` : 'Desde la posición actual', repertoire ? `Posición: ${pathLabel || 'inicial'}. Solo se añade lo que falte.` : 'Primero crea o elige un repertorio.');
@@ -74,6 +81,7 @@ export function askGenerator({ repertoire, pathLabel, defaultElo, loggedIn }) {
       levelBox.style.display = sourceSelect.value === 'lichess' ? '' : 'none';
       const elo = Number(eloInput.value) || defaultElo;
       eloRange.textContent = `Nivel de los jugadores consultados: ${eloRangeLabel(elo)}. Por defecto es tu Elo de la cuenta; cámbialo para preparar a otra persona.`;
+      styleHelp.textContent = `${t(STYLE_HELP[styleSelect.value])} ${t('Solo afecta a tus jugadas, y siempre se descarta lo que el motor ve peor que -0,3.')}`;
       if (start === 'opening') nameInput.placeholder = `${OPENINGS[Number(openingSelect.value)].name} (generado)`;
       else if (start === 'scratch') nameInput.placeholder = 'Repertorio generado';
     }
@@ -114,6 +122,7 @@ export function askGenerator({ repertoire, pathLabel, defaultElo, loggedIn }) {
         sourceSelect,
         levelBox,
         styleSelect,
+        styleHelp,
         sizeSelect,
         warning,
         el(
@@ -129,29 +138,68 @@ export function askGenerator({ repertoire, pathLabel, defaultElo, loggedIn }) {
   });
 }
 
-/** Modal with the generation progress. Returns `{ update({ nodes, maxNodes }), close() }`. */
-export function openGeneratorProgress({ onCancel }) {
-  const text = el('div', {}, 'Consultando la base de datos…');
+/** Modal with the generation progress. Returns `{ update({ nodes, maxNodes }), wait(info | null), close() }`. */
+export function openGeneratorProgress({ onCancel, nodes = 0 }) {
+  const text = el('div', {}, nodes > 0 ? t('Continuando desde donde se quedó…') : t('Consultando la base de datos…'));
   const bar = el('div');
+  const waiting = el('div', { className: 'feedback bad', style: 'display:none' });
   const overlay = el(
     'div',
     { className: 'modal-overlay' },
     el(
       'div',
       { className: 'modal card' },
-      el('h3', {}, 'Generando repertorio…'),
+      el('h3', {}, t('Generando repertorio…')),
       text,
       el('div', { className: 'progress' }, bar),
-      el('div', { className: 'muted', style: 'font-size:12px' }, 'Depende de la velocidad de Lichess. Si cancelas, se conserva lo ya generado.'),
-      el('div', { className: 'row', style: 'justify-content:flex-end' }, el('button', { className: 'btn', onclick: onCancel }, 'Cancelar'))
+      waiting,
+      el('div', { className: 'muted', style: 'font-size:12px' }, t('Depende de la velocidad de Lichess. Si cancelas, se conserva lo ya generado.')),
+      el('div', { className: 'row', style: 'justify-content:flex-end' }, el('button', { className: 'btn', onclick: onCancel }, t('Cancelar')))
     )
   );
   document.body.append(overlay);
   return {
-    update({ nodes, maxNodes }) {
-      text.textContent = `Jugadas añadidas: ${nodes} de ${maxNodes} como máximo`;
-      bar.style.width = `${Math.min(100, (nodes / maxNodes) * 100)}%`;
+    update({ nodes: done, maxNodes }) {
+      text.textContent = t('Jugadas añadidas: {n} de {max} como máximo', { n: done, max: maxNodes });
+      bar.style.width = `${Math.min(100, (done / maxNodes) * 100)}%`;
+    },
+    /** Shows the countdown while the generator waits out a rate limit or a connection drop; null hides it. */
+    wait(info) {
+      waiting.style.display = info ? '' : 'none';
+      if (!info) return;
+      waiting.textContent =
+        info.kind === 'rate-limit'
+          ? t('Lichess limitó las peticiones. Se reanuda solo en {s} s…', { s: info.seconds })
+          : t('Sin conexión con Lichess. Reintentando en {s} s…', { s: info.seconds });
     },
     close: () => overlay.remove(),
   };
+}
+
+/** Asks whether to continue a generation that stopped on an error. Resolves true to continue. */
+export function askContinueGenerator({ message, nodes }) {
+  return new Promise((resolve) => {
+    const finish = (value) => {
+      overlay.remove();
+      resolve(value);
+    };
+    const overlay = el(
+      'div',
+      { className: 'modal-overlay' },
+      el(
+        'div',
+        { className: 'modal card' },
+        el('h3', {}, t('La generación se detuvo')),
+        el('div', { className: 'feedback bad' }, message),
+        el('div', { className: 'muted' }, t('Se conservaron {n} jugadas. Puedes continuar desde donde se quedó.', { n: nodes })),
+        el(
+          'div',
+          { className: 'row', style: 'justify-content:flex-end' },
+          el('button', { className: 'btn', onclick: () => finish(false) }, t('Terminar aquí')),
+          el('button', { className: 'btn primary', onclick: () => finish(true) }, t('Continuar'))
+        )
+      )
+    );
+    document.body.append(overlay);
+  });
 }

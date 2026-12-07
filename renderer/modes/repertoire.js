@@ -1,8 +1,9 @@
 import { Chess } from '../../node_modules/chess.js/dist/esm/chess.js';
 import { formatScore, scoreToCp, winPercent } from '../core/engine.js';
 import { parsePgn } from '../lib/pgn.js';
-import { askRepertoire, askText, el, showContextMenu, uid } from '../core/util.js';
-import { askGenerator, openGeneratorProgress } from '../components/generator-dialog.js';
+import { t } from '../core/i18n.js';
+import { askRepertoire, askText, el, scrollWithin, showContextMenu, uid } from '../core/util.js';
+import { askContinueGenerator, askGenerator, openGeneratorProgress } from '../components/generator-dialog.js';
 import { eloBuckets, eloRangeLabel, suggestedElo } from '../lib/openings.js';
 import { generateRepertoire } from '../lib/repertoire-generator.js';
 
@@ -304,8 +305,6 @@ export class RepertoireMode {
   async runGenerator(rep, startSans, options, isNew) {
     const { ctx } = this;
     let cancelled = false;
-    const progress = openGeneratorProgress({ onCancel: () => (cancelled = true) });
-    ctx.liveAnalysis = false;
     ctx.cancelAnalysis();
     const evaluate = async (fen) => {
       const result = await ctx.engine.analyze(fen, { depth: 12 });
@@ -327,24 +326,37 @@ export class RepertoireMode {
       minGames: options.source === 'masters' ? 8 : 30,
       sourceLabel: options.source === 'masters' ? 'Maestros' : `Lichess ${eloRangeLabel(options.elo)}`,
     };
-    let result;
-    try {
-      result = await generateRepertoire({
-        rootNode: rep.root,
-        startSans,
-        color: rep.color === 'white' ? 'w' : 'b',
-        config,
-        services,
-        onProgress: progress.update,
-        isCancelled: () => cancelled,
-      });
-    } finally {
-      progress.close();
-      ctx.liveAnalysis = true;
+    // Existing nodes are kept, so each pass picks up where the previous one stopped.
+    let result = { nodes: 0 };
+    ctx.liveAnalysis = false;
+    for (;;) {
+      cancelled = false;
+      const progress = openGeneratorProgress({ onCancel: () => (cancelled = true), nodes: result.nodes });
+      try {
+        result = await generateRepertoire({
+          rootNode: rep.root,
+          startSans,
+          color: rep.color === 'white' ? 'w' : 'b',
+          config,
+          services,
+          onProgress: progress.update,
+          onWait: progress.wait,
+          isCancelled: () => cancelled,
+          nodesDone: result.nodes,
+        });
+      } finally {
+        progress.close();
+      }
+      if (result.nodes > 0) {
+        // Keep what exists so far, so a stop (or closing the app) never loses the generated moves.
+        if (isNew && !this.repertoires.includes(rep)) this.repertoires.push(rep);
+        this.save();
+      }
+      if (!result.error || !result.resumable) break;
+      if (!(await askContinueGenerator({ message: t(result.error), nodes: result.nodes }))) break;
     }
-    if (isNew && result.nodes > 0) this.repertoires.push(rep);
+    ctx.liveAnalysis = true;
     if (result.nodes > 0) {
-      this.save();
       this.treeDirty = true;
       this.selectRepertoire(rep.id);
     }
@@ -770,7 +782,7 @@ export class RepertoireMode {
     this.commentBox.textContent = note ? `💬 ${note}` : '';
     this.renderChildren(this.current.root, [], 0, this.tree, true);
     const cur = this.tree.querySelector('.current');
-    if (cur) cur.scrollIntoView({ block: 'nearest' });
+    if (cur) scrollWithin(cur);
   }
 
   /** Navigating only moves the highlight; the whole tree is rebuilt just when its structure changes. */
@@ -794,7 +806,7 @@ export class RepertoireMode {
     if (this.shownEl && this.shownEl !== tok) this.shownEl.classList.remove('current');
     if (tok) {
       tok.classList.add('current');
-      tok.scrollIntoView({ block: 'nearest' });
+      scrollWithin(tok);
     }
     this.shownEl = tok;
     const note = node?.comment;

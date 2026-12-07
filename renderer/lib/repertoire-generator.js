@@ -9,6 +9,12 @@ import { Chess } from '../../node_modules/chess.js/dist/esm/chess.js';
  * services.explore(fen) -> { white, draws, black, moves: [{ san, white, draws, black }] } | { error }
  * services.evaluate(fen) -> centipawns from White's point of view
  * services.engineMove(fen) -> { san, cp } (used when the explorer has no data)
+ * services.sleep(ms) -> Promise (optional, injectable for tests)
+ *
+ * An explorer error carries a `kind`: 'rate-limit' (HTTP 429), 'network' (no connection or 5xx),
+ * 'auth' or 'other'. Rate limits and network drops are waited out and retried automatically; when they
+ * persist the run stops with `resumable: true`. Calling it again with the same tree continues from where
+ * it stopped, because existing nodes are kept (pass `nodesDone` so the size limit counts earlier runs).
  */
 
 export const SIZES = {
@@ -26,6 +32,9 @@ export const STYLES = {
 const COVERAGE = 0.9; // share of the opponent's games the added replies must cover
 const MIN_REPLY_SHARE = 0.04;
 const MAX_REPLIES = 5;
+const RATE_LIMIT_WAIT_S = 65; // Lichess asks to pause a full minute after an HTTP 429
+const MAX_RATE_LIMIT_WAITS = 5;
+const NETWORK_RETRY_S = [4, 10, 25];
 const CANDIDATES_TO_CHECK = 3;
 const MIN_ENGINE_CP = -30; // our move must not leave us worse than this (centipawns)
 const FALLBACK_ENGINE_CP = -80;
@@ -47,12 +56,12 @@ const formatEval = (cp) => `${cp >= 0 ? '+' : ''}${(cp / 100).toFixed(1).replace
  *   (created if missing); color: 'w' | 'b' the player's side.
  * - config: { size, style, minGames, sourceLabel }.
  * Existing nodes are kept: the generator only adds what is missing.
- * Returns { nodes, cancelled, error }.
+ * Returns { nodes, cancelled, error, errorKind, resumable } where `nodes` includes `nodesDone`.
  */
-export async function generateRepertoire({ rootNode, startSans, color, config, services, onProgress, isCancelled }) {
+export async function generateRepertoire({ rootNode, startSans, color, config, services, onProgress, onWait, isCancelled, nodesDone = 0 }) {
   const size = SIZES[config.size] ?? SIZES.medium;
   const style = STYLES[config.style] ?? STYLES.balanced;
-  const stats = { nodes: 0, cancelled: false, error: null };
+  const stats = { nodes: nodesDone, cancelled: false, error: null, errorKind: null };
   const chess = new Chess();
 
   let start = rootNode;
@@ -72,15 +81,45 @@ export async function generateRepertoire({ rootNode, startSans, color, config, s
     return stats.cancelled || stats.error !== null || stats.nodes >= size.maxNodes;
   };
 
-  /** Explorer data, retrying once if a newer request displaced ours. */
-  async function explore(fen) {
-    let data = await services.explore(fen);
-    if (data?.error === 'superseded') data = await services.explore(fen);
-    if (data?.error) {
-      stats.error = data.error;
-      return null;
+  /** Waits `seconds`, reporting the countdown. Returns false if the run was cancelled meanwhile. */
+  async function wait(seconds, kind) {
+    const sleep = services.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    for (let left = seconds; left > 0; left -= 1) {
+      if (isCancelled?.()) {
+        stats.cancelled = true;
+        onWait?.(null);
+        return false;
+      }
+      onWait?.({ seconds: left, kind });
+      await sleep(1000);
     }
-    return data;
+    onWait?.(null);
+    return true;
+  }
+
+  /** Explorer data: retries a displaced request, waits out rate limits and brief connection drops. */
+  async function explore(fen) {
+    let rateWaits = 0;
+    let networkRetries = 0;
+    for (;;) {
+      let data = await services.explore(fen);
+      if (data?.error === 'superseded') data = await services.explore(fen);
+      if (!data?.error) return data;
+      let delay = 0;
+      if (data.kind === 'rate-limit' && rateWaits < MAX_RATE_LIMIT_WAITS) {
+        rateWaits += 1;
+        delay = RATE_LIMIT_WAIT_S;
+      } else if (data.kind === 'network' && networkRetries < NETWORK_RETRY_S.length) {
+        delay = NETWORK_RETRY_S[networkRetries];
+        networkRetries += 1;
+      }
+      if (delay === 0) {
+        stats.error = data.error;
+        stats.errorKind = data.kind ?? 'other';
+        return null;
+      }
+      if (!(await wait(delay, data.kind))) return null;
+    }
   }
 
   function add(node, san, comment) {
@@ -182,5 +221,11 @@ export async function generateRepertoire({ rootNode, startSans, color, config, s
   }
 
   await expand(start, chess.history().length);
-  return { nodes: stats.nodes, cancelled: stats.cancelled, error: stats.error };
+  return {
+    nodes: stats.nodes,
+    cancelled: stats.cancelled,
+    error: stats.error,
+    errorKind: stats.errorKind,
+    resumable: stats.error !== null && stats.errorKind !== 'auth',
+  };
 }

@@ -2701,3 +2701,30 @@ canvas.graph {
   font-size: 20px;
   font-weight: 700;
 }
+
+/* Estimated Elo change next to a broadcast player's rating */
+
+.elo-gain {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+
+.elo-gain.hint {
+  color: var(--ok);
+  opacity: 0.75;
+}
+
+.elo-gain.up {
+  color: var(--ok);
+}
+
+.elo-gain.down {
+  color: var(--bad-text);
+}
+
+.elo-gain.even {
+  color: var(--text-3);
+}

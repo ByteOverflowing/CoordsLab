@@ -1,7 +1,7 @@
 import { Chess } from '../../../node_modules/chess.js/dist/esm/chess.js';
 import { play } from '../../core/sounds.js';
 import { scoreToCp } from '../../core/engine.js';
-import { el } from '../../core/util.js';
+import { el, scrollWithin } from '../../core/util.js';
 import { ENDGAMES, LEVELS } from './data.js';
 
 const OPPONENT_DELAY = 300;
@@ -256,7 +256,7 @@ export class EndgamesMode {
     this.endSession();
     this.selected = ending;
     this.refreshList();
-    this.rows.get(id).row.scrollIntoView({ block: 'nearest' });
+    scrollWithin(this.rows.get(id).row);
     this.renderTheory(ending);
     this.practiceBtn.textContent = 'Practicar este final';
     this.hintBtn.disabled = true;

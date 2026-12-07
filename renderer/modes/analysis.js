@@ -4,6 +4,7 @@ import { computeReview, evaluatePositions, uciOf } from '../lib/review.js';
 import { ExplorerPanel } from '../components/explorer.js';
 import { askText, el, showContextMenu } from '../core/util.js';
 import { t } from '../core/i18n.js';
+import { eloNote } from '../lib/elo.js';
 
 export const CLASSES = {
   brilliant: { sym: '!!', color: '#26c2a3', label: t('Brillante'), text: t('es brillante') },
@@ -269,8 +270,8 @@ export class AnalysisMode {
 
   updatePlayers() {
     const h = this.game?.headers ?? {};
-    const white = { name: h.White ?? t('Blancas'), rating: h.WhiteElo, title: h.WhiteTitle, photo: this.game?.photos?.White, anonymous: this.liveMode, onPhoto: () => this.onPhoto?.('White') };
-    const black = { name: h.Black ?? t('Negras'), rating: h.BlackElo, title: h.BlackTitle, photo: this.game?.photos?.Black, anonymous: this.liveMode, onPhoto: () => this.onPhoto?.('Black') };
+    const white = { name: h.White ?? t('Blancas'), rating: h.WhiteElo, gain: this.liveMode ? eloNote(h, 'White') : null, title: h.WhiteTitle, photo: this.game?.photos?.White, anonymous: this.liveMode, onPhoto: () => this.onPhoto?.('White') };
+    const black = { name: h.Black ?? t('Negras'), rating: h.BlackElo, gain: this.liveMode ? eloNote(h, 'Black') : null, title: h.BlackTitle, photo: this.game?.photos?.Black, anonymous: this.liveMode, onPhoto: () => this.onPhoto?.('Black') };
     if (this.ctx.board.flipped) this.ctx.setPlayers(white, black);
     else this.ctx.setPlayers(black, white);
     this.updateClocks();

@@ -1,8 +1,16 @@
-const { app, BrowserWindow, ipcMain, dialog, net, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, net, safeStorage, shell } = require('electron');
 const { spawn } = require('child_process');
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
+
+// Under GNOME's Wayland session Electron runs through XWayland by default, where full screen leaves the
+// clickable area at the old window size (clicks on the right of the screen reach the window behind).
+// Chromium picks its display backend before any script runs, so switching to native Wayland needs a relaunch.
+if (process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland' && !app.commandLine.hasSwitch('ozone-platform')) {
+  app.relaunch({ args: [...process.argv.slice(1), '--ozone-platform=wayland'] });
+  app.exit(0);
+}
 const { pathToFileURL } = require('url');
 const { Lan } = require('./lan');
 const { Lichess } = require('./lichess');
@@ -174,6 +182,26 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
+  // The default GTK menu bar changes the window's content area when it hides in full screen, and on some
+  // Linux desktops the clickable area stays out of sync with what is drawn (clicks land elsewhere).
+  // Without the menu there is nothing to resize, so F11 toggles full screen directly.
+  Menu.setApplicationMenu(null);
+  mainWindow.removeMenu();
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11') {
+      event.preventDefault();
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    }
+  });
+  // After any size-mode change, force the page to re-layout and re-sync its input area.
+  for (const name of ['enter-full-screen', 'leave-full-screen', 'maximize', 'unmaximize']) {
+    mainWindow.on(name, () => {
+      setTimeout(() => {
+        if (mainWindow.isDestroyed()) return;
+        mainWindow.webContents.invalidate();
+      }, 120);
+    });
+  }
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'), {
     query: process.env.CHESS_DEBUG ? { debug: '1' } : {},
   });
@@ -344,7 +372,7 @@ const cleanList = (value, allowed) => String(value ?? '').split(',').filter((ite
 async function fetchMasters(fen, db, options = {}) {
   // Prefer the OAuth session; fall back to a personal token in .env.
   const token = getLichess().token || loadEnvToken();
-  if (!token) return { error: 'Inicia sesión con Lichess en ⚙ Configuración para ver la base de maestros' };
+  if (!token) return { error: 'Inicia sesión con Lichess en ⚙ Configuración para ver la base de maestros', kind: 'auth' };
   const base = `https://explorer.lichess.ovh/${db === 'lichess' ? 'lichess' : 'masters'}`;
   const ratings = cleanList(options.ratings, RATING_BUCKETS) || '1600,1800,2000,2200,2500';
   const speeds = cleanList(options.speeds, SPEEDS) || 'blitz,rapid,classical';
@@ -353,9 +381,9 @@ async function fetchMasters(fen, db, options = {}) {
   try {
     // Chromium's network stack (net.fetch) connects more reliably than Node's fetch here.
     const response = await net.fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(EXPLORER_TIMEOUT_MS) });
-    if (response.status === 429) return { error: 'Lichess limitó las peticiones; reintenta en un minuto' };
-    if (response.status === 401) return { error: 'Sesión de Lichess no válida (401): vuelve a iniciar sesión en ⚙ Configuración' };
-    if (!response.ok) return { error: `Error de Lichess (${response.status})` };
+    if (response.status === 429) return { error: 'Lichess limitó las peticiones; reintenta en un minuto', kind: 'rate-limit' };
+    if (response.status === 401) return { error: 'Sesión de Lichess no válida (401): vuelve a iniciar sesión en ⚙ Configuración', kind: 'auth' };
+    if (!response.ok) return { error: `Error de Lichess (${response.status})`, kind: response.status >= 500 ? 'network' : 'other' };
     const data = await response.json();
     return {
       white: data.white,
@@ -370,7 +398,7 @@ async function fetchMasters(fen, db, options = {}) {
       })),
     };
   } catch (error) {
-    return { error: 'Sin conexión con Lichess', detail: String(error?.message ?? error) };
+    return { error: 'Sin conexión con Lichess', kind: 'network', detail: String(error?.message ?? error) };
   }
 }
 

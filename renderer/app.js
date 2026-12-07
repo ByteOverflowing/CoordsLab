@@ -150,6 +150,13 @@ ctx.setPlayers = (top, bottom) => {
       rating.textContent = `(${info.rating})`;
       el.append(rating);
     }
+    if (info.gain) {
+      const gain = document.createElement('span');
+      gain.className = `elo-gain ${info.gain.tone}`;
+      gain.textContent = info.gain.text;
+      gain.title = info.gain.title;
+      el.append(gain);
+    }
     el.append(clock);
   };
   fill(els.playerTop, top, clockEls.top);
