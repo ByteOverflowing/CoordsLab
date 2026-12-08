@@ -1,7 +1,7 @@
 // Marks the visitor's operating system so the matching download button is the highlighted one.
 (() => {
   const platform = `${navigator.userAgentData?.platform ?? ''} ${navigator.userAgent}`.toLowerCase();
-  const os = platform.includes('win') ? 'windows' : platform.includes('linux') && !platform.includes('android') ? 'linux' : null;
+  const os = platform.includes('android') ? 'android' : platform.includes('win') ? 'windows' : platform.includes('linux') ? 'linux' : null;
   if (os) document.documentElement.dataset.os = os;
 })();
 

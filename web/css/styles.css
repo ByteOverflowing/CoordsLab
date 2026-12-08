@@ -333,6 +333,7 @@ h3 {
 }
 
 [data-os="windows"] .button[data-platform="windows"],
+[data-os="android"] .button[data-platform="android"],
 [data-os="linux"] .button[data-platform="linux"] {
   --button-bg: var(--color-accent);
   --button-ink: var(--color-accent-ink);
@@ -641,7 +642,7 @@ h3 {
 .platforms {
   margin-top: var(--space-2xl);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: var(--gap-columns);
   row-gap: var(--space-lg);
 }

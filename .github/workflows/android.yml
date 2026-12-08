@@ -57,7 +57,15 @@ jobs:
         with:
           name: android-apk
           path: mobile/CoordsLab-*-android.apk
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
-        with:
-          files: mobile/CoordsLab-*-android.apk
+      # A tag build attaches the APK to its own release; a manual run attaches it to the latest one.
+      - name: Attach the APK to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName')
+          fi
+          if [ -z "$TAG" ]; then echo "No release to attach to"; exit 1; fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "" || sleep 20
+          gh release upload "$TAG" mobile/CoordsLab-*-android.apk --clobber
