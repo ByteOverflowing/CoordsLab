@@ -2996,11 +2996,35 @@ body {
     color: var(--accent);
   }
 
+  /* Dialogs: some set a fixed width inline, so the limits need !important. */
   .modal,
   .gen-dialog {
-    width: min(480px, calc(100vw - 24px));
-    max-height: calc(100dvh - 24px);
+    width: calc(100vw - 24px) !important;
+    max-width: 480px;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px;
+  }
+
+  .modal-overlay {
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+
+  .modal .row {
+    flex-wrap: wrap;
+  }
+
+  /* Opponent bars: breathing room so the avatar never touches the board. */
+  .player-bar {
+    min-height: 46px;
+    padding: 6px 10px;
+    gap: 10px;
+  }
+
+  .player-bar .avatar {
+    width: 32px;
+    height: 32px;
   }
 }
 
