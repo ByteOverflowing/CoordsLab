@@ -36,6 +36,12 @@ jobs:
           npm install --no-audit --no-fund
           npx cap add android
           npx cap sync android
+      - name: Version for updates
+        run: |
+          # Android only installs an update when versionCode grows, so it follows the run number.
+          VERSION=$(node -p "require('./package.json').version")
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" mobile/android/app/build.gradle
+          grep -n "versionCode\|versionName" mobile/android/app/build.gradle
       - name: Deep link for the Lichess login
         run: python3 tools/android-manifest.py mobile/android
       - name: Icon and launcher
