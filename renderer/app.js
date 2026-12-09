@@ -365,38 +365,37 @@ function applyTheme(theme) {
 }
 ctx.applyTheme = applyTheme;
 
-// Phones: the bottom bar shows four sections, a rolling slot and "More". The slot holds the last section
-// picked from the "More" sheet; picking another one rolls the new icon up from below while the old one leaves.
+// Phones: the bottom bar shows four sections and "More". Picking a section from the "More" sheet turns that last
+// slot into the chosen section: its icon rolls up from below while the previous one leaves upward.
 const moreBtn = document.getElementById('moreBtn');
 const moreSheet = document.getElementById('moreSheet');
-const slotBtn = document.getElementById('slotBtn');
 const navIndicator = document.getElementById('navIndicator');
-let slotTab = 'puzzles';
+const moreContent = [...moreBtn.children];
+let moreShows = 'more';
 
 function setMoreOpen(open) {
   moreSheet.hidden = !open;
   moreBtn.setAttribute('aria-expanded', String(open));
 }
 
-function slotFace(name) {
-  const source = document.querySelector(`#tabs [data-more][data-tab="${name}"]`);
+function moreFace(name) {
+  const content = name === 'more' ? moreContent : [...document.querySelector(`#tabs [data-more][data-tab="${name}"]`).children];
   const face = document.createElement('span');
   face.className = 'face';
-  face.append(...[...source.children].map((child) => child.cloneNode(true)));
+  face.append(...content.map((child) => child.cloneNode(true)));
   return face;
 }
 
-function rollSlot(name) {
-  const old = slotBtn.querySelector('.face:not(.leave)');
-  const fresh = slotFace(name);
+function rollMore(name) {
+  const old = moreBtn.querySelector('.face:not(.leave)');
+  const fresh = moreFace(name);
   fresh.classList.add('enter');
-  slotBtn.append(fresh);
+  moreBtn.append(fresh);
   fresh.getBoundingClientRect(); // commit the start position before the transition
   fresh.classList.remove('enter');
   old?.classList.add('leave');
   setTimeout(() => old?.remove(), 500);
-  slotTab = name;
-  slotBtn.dataset.tab = name;
+  moreShows = name;
 }
 
 function moveNavIndicator() {
@@ -407,7 +406,7 @@ function moveNavIndicator() {
   navIndicator.style.left = `${target.offsetLeft + (target.offsetWidth - width) / 2}px`;
 }
 
-slotBtn.append(slotFace(slotTab));
+moreBtn.replaceChildren(moreFace('more'));
 for (const source of document.querySelectorAll('#tabs [data-more]')) moreSheet.append(source.cloneNode(true));
 moreBtn.addEventListener('click', () => setMoreOpen(moreSheet.hidden));
 document.addEventListener('pointerdown', (event) => {
@@ -420,12 +419,13 @@ function switchTab(name) {
   document.getElementById('panelTitle').textContent = title;
   document.getElementById('panelSub').textContent = subtitle;
   ctx.activeMode?.deactivate?.();
-  if (name !== slotTab && document.querySelector(`#tabs [data-more][data-tab="${name}"]`)) rollSlot(name);
+  const secondary = Boolean(document.querySelector(`#tabs [data-more][data-tab="${name}"]`));
+  const wanted = secondary ? name : 'more';
+  if (wanted !== moreShows) rollMore(wanted);
   for (const button of document.querySelectorAll('#tabs button[data-tab], #moreSheet button')) {
     button.classList.toggle('active', button.dataset.tab === name);
   }
-  // The section that sits in the bar is not repeated in the sheet.
-  for (const button of moreSheet.children) button.hidden = button.dataset.tab === slotTab;
+  moreBtn.classList.toggle('active', secondary);
   setMoreOpen(false);
   moveNavIndicator();
   for (const pane of document.querySelectorAll('.tab-pane')) {

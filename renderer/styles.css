@@ -2756,14 +2756,13 @@ body {
 
 #moreBtn,
 #moreSheet,
-#slotBtn,
 #navIndicator {
   display: none !important;
 }
 
 /* Phone layout: top bar, full-width board, content, bottom navigation. */
 @media (prefers-reduced-motion: reduce) {
-  #slotBtn .face,
+  #moreBtn .face,
   #navIndicator {
     transition-duration: 1ms !important;
   }
@@ -2972,11 +2971,7 @@ body {
   }
 
   /* The rolling slot: faces are stacked; the old one leaves upward as the new one comes up from below. */
-  #slotBtn {
-    display: flex !important;
-  }
-
-  #slotBtn .face {
+  #moreBtn .face {
     position: absolute;
     inset: 0;
     display: flex;
@@ -2987,12 +2982,12 @@ body {
     transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.28, 1), opacity 0.42s cubic-bezier(0.22, 0.8, 0.28, 1);
   }
 
-  #slotBtn .face.enter {
+  #moreBtn .face.enter {
     transform: translateY(100%);
     opacity: 0;
   }
 
-  #slotBtn .face.leave {
+  #moreBtn .face.leave {
     transform: translateY(-100%);
     opacity: 0;
   }
@@ -3104,7 +3099,7 @@ body {
     height: 42px;
   }
 
-  #slotBtn .face {
+  #moreBtn .face {
     flex-direction: row;
     gap: 6px;
   }
