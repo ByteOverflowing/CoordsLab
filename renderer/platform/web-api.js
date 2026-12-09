@@ -161,14 +161,18 @@ class WebLichess extends Lichess {
   loginInSystemBrowser({ App, Browser }, { verifier, state, redirectUri }, url) {
     return new Promise((resolve, reject) => {
       const listeners = [];
+      let returned = false;
       const finish = (action) => {
-        for (const listener of listeners) listener.remove();
+        for (const listener of listeners) listener?.remove?.();
         action();
       };
-      App.addListener('appUrlOpen', async (event) => {
+      // Depending on how the plugin is exposed, addListener returns a promise or the handle itself.
+      const listen = (plugin, name, handler) => Promise.resolve(plugin.addListener(name, handler)).then((listener) => listeners.push(listener));
+      listen(App, 'appUrlOpen', async (event) => {
         if (!event.url.startsWith(NATIVE_REDIRECT)) return;
+        returned = true;
         const params = new URL(event.url).searchParams;
-        await Browser.close().catch(() => undefined);
+        await Promise.resolve(Browser.close()).catch(() => undefined);
         const code = params.get('code');
         if (!code || params.get('state') !== state) {
           finish(() => reject(new Error(params.get('error_description') ?? 'Inicio de sesión cancelado')));
@@ -180,12 +184,14 @@ class WebLichess extends Lichess {
         } catch (error) {
           finish(() => reject(error));
         }
-      }).then((listener) => listeners.push(listener));
+      });
       // Closing the browser tab without finishing the login: give a returning code a moment to arrive first.
-      Browser.addListener('browserFinished', () => {
-        setTimeout(() => finish(() => reject(new Error('Inicio de sesión cancelado'))), 1500);
-      }).then((listener) => listeners.push(listener));
-      Browser.open({ url }).catch((error) => finish(() => reject(error)));
+      listen(Browser, 'browserFinished', () => {
+        setTimeout(() => {
+          if (!returned) finish(() => reject(new Error('Inicio de sesión cancelado')));
+        }, 1500);
+      });
+      Promise.resolve(Browser.open({ url })).catch((error) => finish(() => reject(error)));
     });
   }
 }
