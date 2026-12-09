@@ -67,6 +67,7 @@ export class AnalysisMode {
       this.lines,
       this.moves,
       nav,
+      this.arrowsSwitch(),
       this.explorer.root,
       this.restoreBtn,
       this.reviewBox,
@@ -319,7 +320,6 @@ export class AnalysisMode {
     this.restoreBtn.style.display = 'none';
     this.ctx.board.setFlipped(false);
     this.liveMode = true;
-    this.engineArrows ??= true;
     this.liveEvals = [];
     this.review = null;
     this.reviewBox.style.display = 'none';
@@ -443,11 +443,9 @@ export class AnalysisMode {
 
   renderLines(lines, fen) {
     if (lines[0]) this.lastScore = lines[0].score;
-    if (this.liveMode && this.diverged) {
-      this.variantFen = fen;
-      this.variantBest = lines[0]?.pv?.[0] ?? null;
-      this.decorateBoard();
-    }
+    this.variantFen = fen;
+    this.variantBest = lines[0]?.pv?.[0] ?? null;
+    if (!this.liveMode || this.diverged) this.decorateBoard();
     this.lines.innerHTML = '';
     if (lines.length === 0) {
       this.lines.append(el('div', { className: 'muted' }, t('Sin jugadas legales.')));
@@ -474,31 +472,51 @@ export class AnalysisMode {
     board.setArrows([]);
     board.setBadge(null);
     const cls = this.review?.classes[this.index];
-    if (this.liveMode) {
-      // The arrow belongs to the side about to move; the correction for the last move lives in the bubble.
-      // In a variation there is no stored review: use the live search of the position on the board.
-      const variant = this.variantFen === this.fens[this.index] ? this.variantBest : null;
-      const next = !this.engineArrows ? null : this.diverged ? variant : this.review?.evals[this.index]?.best;
-      if (next) board.setArrows([{ from: next.slice(0, 2), to: next.slice(2, 4) }]);
+    const arrows = [];
+    const addArrow = (uci) => {
+      if (!uci || arrows.some((arrow) => arrow.from === uci.slice(0, 2) && arrow.to === uci.slice(2, 4))) return;
+      arrows.push({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+    };
+    // The best move for the side about to move. In a variation there is no stored review: use the live search.
+    const searched = this.variantFen === this.fens[this.index] ? this.variantBest : null;
+    if (this.arrowsEnabled()) addArrow(this.diverged ? searched : this.review?.evals[this.index]?.best ?? searched);
+    if (cls && this.index > 0) {
+      const ply = this.plies[this.index - 1];
+      const info = CLASSES[cls.kind];
+      board.setBadge(ply.to, 'cls');
+      if (board.badge) {
+        board.badge.textContent = info.sym;
+        board.badge.style.background = info.color;
+      }
+      // The correction for the last move lives in the bubble when watching live; otherwise it is also drawn.
+      const best = this.review.evals[this.index - 1]?.best;
+      if (this.arrowsEnabled() && best && !this.liveMode && !['best', 'great', 'brilliant'].includes(cls.kind)) addArrow(best);
     }
-    if (!cls || this.index === 0) return;
-    const ply = this.plies[this.index - 1];
-    const info = CLASSES[cls.kind];
-    board.setBadge(ply.to, 'cls');
-    if (board.badge) {
-      board.badge.textContent = info.sym;
-      board.badge.style.background = info.color;
-    }
-    const best = this.review.evals[this.index - 1]?.best;
-    if (best && !this.liveMode && !['best', 'great', 'brilliant'].includes(cls.kind)) {
-      board.setArrows([{ from: best.slice(0, 2), to: best.slice(2, 4) }]);
-    }
+    board.setArrows(arrows);
   }
 
-  /** Live mode: arrow for the engine's best move for the side to move (optional). */
-  setEngineArrows(enabled) {
-    this.engineArrows = enabled;
-    this.decorateBoard();
+  /** Engine arrows are on by default and remembered in the settings; one switch for analysis and live. */
+  arrowsEnabled() {
+    return this.ctx.settings.liveArrows !== false;
+  }
+
+  /** Switch that shows or hides the engine's best-move arrows. */
+  arrowsSwitch() {
+    return el(
+      'label',
+      { className: 'bc-switch', title: t('Flecha con la mejor jugada del motor') },
+      el('input', {
+        type: 'checkbox',
+        checked: this.arrowsEnabled(),
+        onchange: (event) => {
+          this.ctx.settings.liveArrows = event.target.checked;
+          this.ctx.store.save('settings', this.ctx.settings);
+          this.decorateBoard();
+        },
+      }),
+      el('span', { className: 'bc-switch-track' }),
+      t('Flechas del motor')
+    );
   }
 
   renderBubble() {

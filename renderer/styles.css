@@ -2755,11 +2755,20 @@ body {
 
 
 #moreBtn,
-#moreSheet {
+#moreSheet,
+#slotBtn,
+#navIndicator {
   display: none !important;
 }
 
 /* Phone layout: top bar, full-width board, content, bottom navigation. */
+@media (prefers-reduced-motion: reduce) {
+  #slotBtn .face,
+  #navIndicator {
+    transition-duration: 1ms !important;
+  }
+}
+
 @media (max-width: 820px), (max-height: 500px) and (orientation: landscape) {
   :root {
     --bs: min(calc(100vw - 10px), 44dvh);
@@ -2939,13 +2948,57 @@ body {
   }
 
   #tabs button.active::before {
-    left: 24%;
-    right: 24%;
+    display: none;
+  }
+
+  #tabs {
+    position: relative;
+  }
+
+  #tabs button {
+    height: 58px;
+    overflow: hidden;
+  }
+
+  /* Sliding marker above the active section. */
+  #navIndicator {
+    display: block !important;
+    position: absolute;
     top: 0;
-    bottom: auto;
-    width: auto;
     height: 3px;
     border-radius: 0 0 3px 3px;
+    background: var(--accent);
+    transition: left 0.42s cubic-bezier(0.22, 0.8, 0.28, 1), width 0.42s cubic-bezier(0.22, 0.8, 0.28, 1);
+  }
+
+  /* The rolling slot: faces are stacked; the old one leaves upward as the new one comes up from below. */
+  #slotBtn {
+    display: flex !important;
+  }
+
+  #slotBtn .face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.28, 1), opacity 0.42s cubic-bezier(0.22, 0.8, 0.28, 1);
+  }
+
+  #slotBtn .face.enter {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+
+  #slotBtn .face.leave {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+
+  #moreSheet button[hidden] {
+    display: none;
   }
 
   #moreBtn {
@@ -3048,6 +3101,12 @@ body {
     flex-direction: row;
     justify-content: center;
     padding: 4px 0;
+    height: 42px;
+  }
+
+  #slotBtn .face {
+    flex-direction: row;
+    gap: 6px;
   }
 
   #tabs button svg {

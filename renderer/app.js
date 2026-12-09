@@ -365,29 +365,69 @@ function applyTheme(theme) {
 }
 ctx.applyTheme = applyTheme;
 
-// Phones: the less used sections live in a sheet opened from the "More" button.
+// Phones: the bottom bar shows four sections, a rolling slot and "More". The slot holds the last section
+// picked from the "More" sheet; picking another one rolls the new icon up from below while the old one leaves.
 const moreBtn = document.getElementById('moreBtn');
 const moreSheet = document.getElementById('moreSheet');
+const slotBtn = document.getElementById('slotBtn');
+const navIndicator = document.getElementById('navIndicator');
+let slotTab = 'puzzles';
+
 function setMoreOpen(open) {
   moreSheet.hidden = !open;
   moreBtn.setAttribute('aria-expanded', String(open));
 }
+
+function slotFace(name) {
+  const source = document.querySelector(`#tabs [data-more][data-tab="${name}"]`);
+  const face = document.createElement('span');
+  face.className = 'face';
+  face.append(...[...source.children].map((child) => child.cloneNode(true)));
+  return face;
+}
+
+function rollSlot(name) {
+  const old = slotBtn.querySelector('.face:not(.leave)');
+  const fresh = slotFace(name);
+  fresh.classList.add('enter');
+  slotBtn.append(fresh);
+  fresh.getBoundingClientRect(); // commit the start position before the transition
+  fresh.classList.remove('enter');
+  old?.classList.add('leave');
+  setTimeout(() => old?.remove(), 500);
+  slotTab = name;
+  slotBtn.dataset.tab = name;
+}
+
+function moveNavIndicator() {
+  const target = document.querySelector('#tabs > button.active:not([data-more])');
+  if (!target || !target.offsetWidth) return;
+  const width = target.offsetWidth * 0.52;
+  navIndicator.style.width = `${width}px`;
+  navIndicator.style.left = `${target.offsetLeft + (target.offsetWidth - width) / 2}px`;
+}
+
+slotBtn.append(slotFace(slotTab));
 for (const source of document.querySelectorAll('#tabs [data-more]')) moreSheet.append(source.cloneNode(true));
 moreBtn.addEventListener('click', () => setMoreOpen(moreSheet.hidden));
 document.addEventListener('pointerdown', (event) => {
   if (!moreSheet.hidden && !moreSheet.contains(event.target) && !moreBtn.contains(event.target)) setMoreOpen(false);
 });
+window.addEventListener('resize', moveNavIndicator);
 
 function switchTab(name) {
   const [title, subtitle] = PANEL_TITLES[name] ?? [name, ''];
   document.getElementById('panelTitle').textContent = title;
   document.getElementById('panelSub').textContent = subtitle;
   ctx.activeMode?.deactivate?.();
+  if (name !== slotTab && document.querySelector(`#tabs [data-more][data-tab="${name}"]`)) rollSlot(name);
   for (const button of document.querySelectorAll('#tabs button[data-tab], #moreSheet button')) {
     button.classList.toggle('active', button.dataset.tab === name);
   }
-  document.getElementById('moreBtn').classList.toggle('active', Boolean(document.querySelector(`#tabs [data-more][data-tab="${name}"]`)));
+  // The section that sits in the bar is not repeated in the sheet.
+  for (const button of moreSheet.children) button.hidden = button.dataset.tab === slotTab;
   setMoreOpen(false);
+  moveNavIndicator();
   for (const pane of document.querySelectorAll('.tab-pane')) {
     pane.classList.toggle('active', pane.id === `pane-${name}`);
   }

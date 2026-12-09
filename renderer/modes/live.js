@@ -467,7 +467,6 @@ export class LiveMode {
     this.gameId = id;
     this.signatures.set(id, signature(game));
     this.showView('game');
-    this.analysis.engineArrows = this.ctx.settings.liveArrows !== false;
     this.analysis.openLive(game);
     this.renderGameBar();
     this.renderLiveBar();
@@ -561,24 +560,8 @@ export class LiveMode {
     });
   }
 
-  /** Switch for the engine's best-move arrow (on by default, remembered in the settings). */
   arrowsToggle() {
-    const on = this.ctx.settings.liveArrows !== false;
-    return el(
-      'label',
-      { className: 'bc-switch', title: t('Flecha con la mejor jugada del motor') },
-      el('input', {
-        type: 'checkbox',
-        checked: on,
-        onchange: (event) => {
-          this.ctx.settings.liveArrows = event.target.checked;
-          this.ctx.store.save('settings', this.ctx.settings);
-          this.analysis.setEngineArrows(event.target.checked);
-        },
-      }),
-      el('span', { className: 'bc-switch-track' }),
-      t('Flechas del motor')
-    );
+    return this.analysis.arrowsSwitch();
   }
 
   renderLiveBar() {

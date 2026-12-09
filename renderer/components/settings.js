@@ -160,6 +160,25 @@ export function openSettings(ctx) {
       el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('h3', {}, t('Idioma')), languageRow),
       el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('h3', {}, t('Tema de color')), themeRow),
       el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('h3', {}, t('Tablero')), boardRow),
+      el(
+        'div',
+        { style: 'display:flex;flex-direction:column;gap:8px' },
+        el('h3', {}, t('Jugar')),
+        el(
+          'label',
+          { className: 'switch-row' },
+          el('input', {
+            type: 'checkbox',
+            checked: ctx.settings.premoves === true,
+            onchange: (event) => {
+              ctx.settings.premoves = event.target.checked;
+              ctx.store.save('settings', ctx.settings);
+            },
+          }),
+          el('span', { className: 'track' }),
+          t('Premoves (mover antes de tu turno)')
+        )
+      ),
       lichessBox,
       el('div', { className: 'row', style: 'justify-content:flex-end' }, el('button', { className: 'btn', onclick: close }, t('Cerrar')))
     )

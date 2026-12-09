@@ -121,7 +121,7 @@ export class PlayMode {
       this.levelSelect,
       this.colorSelect,
       this.speedSelect,
-      el('div', { className: 'muted', style: 'font-size:12px' }, 'Mientras la computadora piensa puedes arrastrar tus piezas para encadenar premoves.'),
+      (this.premoveHint = el('div', { className: 'muted', style: 'font-size:12px' }, 'Mientras la computadora piensa puedes arrastrar tus piezas para encadenar premoves.')),
       el('button', { className: 'btn primary', onclick: () => this.startComputer() }, 'Jugar contra la computadora')
     );
 
@@ -418,6 +418,8 @@ export class PlayMode {
 
   canDrag(square) {
     if (!this.playing || this.pendingColor || this.peerGone) return false;
+    // Premoves are an opt-in setting: off, the pieces cannot be moved before your turn.
+    if (this.model.turn() !== this.myColor && !this.ctx.settings.premoves) return false;
     if (this.model.turn() === this.myColor && this.thinking) return false;
     const chess = this.model.turn() === this.myColor ? this.model : this.hypothetical();
     const piece = chess?.get(square);
@@ -1173,6 +1175,7 @@ export class PlayMode {
     ctx.chess = this.model;
     ctx.board.setInteractive(true);
     ctx.board.setArrows([]);
+    this.premoveHint.style.display = ctx.settings.premoves ? '' : 'none';
     this.refreshAll();
     this.refreshShare();
     this.refreshLichessBox();

@@ -16,6 +16,7 @@ export default {
   'Tácticas de Lichess': 'Lichess tactics',
   'Perfil': 'Profile',
   'Tus fortalezas en Lichess': 'Your strengths on Lichess',
+  'Premoves (mover antes de tu turno)': 'Premoves (move before your turn)',
   'Más': 'More',
   'Jugar': 'Play',
   'Contra la máquina, en red local o en Lichess': 'Against the engine, on your network or on Lichess',
