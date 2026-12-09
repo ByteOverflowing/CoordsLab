@@ -3,6 +3,14 @@ name: Build Android APK
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'renderer/**'
+      - 'lichess.js'
+      - 'tools/android-*.py'
+      - 'tools/build-web-app.js'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 jobs:
@@ -28,6 +36,8 @@ jobs:
           npm install --no-audit --no-fund
           npx cap add android
           npx cap sync android
+      - name: Deep link for the Lichess login
+        run: python3 tools/android-manifest.py mobile/android
       - name: Icon and launcher
         run: |
           pip install --quiet pillow

@@ -4,7 +4,6 @@
   "webDir": "www",
   "backgroundColor": "#1c1a1b",
   "server": {
-    "androidScheme": "https",
-    "allowNavigation": ["lichess.org"]
+    "androidScheme": "https"
   }
 }

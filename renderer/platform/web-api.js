@@ -126,15 +126,22 @@ function loadScript(url) {
 await loadScript(new URL('./lichess.js', import.meta.url));
 const { Lichess } = globalThis.CoordsLichess;
 
-/** The browser version of the login redirects to Lichess and comes back to this page with a code. */
+/** Custom scheme the Android app registers; Lichess sends the user back to it after the login. */
+const NATIVE_REDIRECT = 'app.coordslab://oauth';
+const nativePlugins = () => (globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.Plugins : null);
+
+/**
+ * The browser version of the login redirects to Lichess and comes back to this page with a code.
+ * Inside the Android app Lichess opens in the system browser instead: Cloudflare's check fails in embedded WebViews.
+ */
 class WebLichess extends Lichess {
   async login() {
     const bytes = (length) => crypto.getRandomValues(new Uint8Array(length));
     const verifier = base64url(bytes(32));
     const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
     const state = base64url(bytes(16));
-    const redirectUri = `${location.origin}${location.pathname}`;
-    sessionStorage.setItem(OAUTH_KEY, JSON.stringify({ verifier, state, redirectUri }));
+    const native = nativePlugins();
+    const redirectUri = native ? NATIVE_REDIRECT : `${location.origin}${location.pathname}`;
     const params = new URLSearchParams({
       response_type: 'code',
       client_id: 'coordslab',
@@ -144,8 +151,42 @@ class WebLichess extends Lichess {
       code_challenge: challenge,
       state,
     });
-    location.assign(`${this.baseUrl}/oauth?${params}`);
+    const url = `${this.baseUrl}/oauth?${params}`;
+    if (native) return this.loginInSystemBrowser(native, { verifier, state, redirectUri }, url);
+    sessionStorage.setItem(OAUTH_KEY, JSON.stringify({ verifier, state, redirectUri }));
+    location.assign(url);
     return new Promise(() => {}); // The page is replaced by Lichess; the result is read when it comes back.
+  }
+
+  loginInSystemBrowser({ App, Browser }, { verifier, state, redirectUri }, url) {
+    return new Promise((resolve, reject) => {
+      const listeners = [];
+      const finish = (action) => {
+        for (const listener of listeners) listener.remove();
+        action();
+      };
+      App.addListener('appUrlOpen', async (event) => {
+        if (!event.url.startsWith(NATIVE_REDIRECT)) return;
+        const params = new URL(event.url).searchParams;
+        await Browser.close().catch(() => undefined);
+        const code = params.get('code');
+        if (!code || params.get('state') !== state) {
+          finish(() => reject(new Error(params.get('error_description') ?? 'Inicio de sesión cancelado')));
+          return;
+        }
+        try {
+          const account = await this.exchangeCode({ code, verifier, redirectUri });
+          finish(() => resolve(account));
+        } catch (error) {
+          finish(() => reject(error));
+        }
+      }).then((listener) => listeners.push(listener));
+      // Closing the browser tab without finishing the login: give a returning code a moment to arrive first.
+      Browser.addListener('browserFinished', () => {
+        setTimeout(() => finish(() => reject(new Error('Inicio de sesión cancelado'))), 1500);
+      }).then((listener) => listeners.push(listener));
+      Browser.open({ url }).catch((error) => finish(() => reject(error)));
+    });
   }
 }
 
