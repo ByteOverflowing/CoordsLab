@@ -1,5 +1,6 @@
 import { Chess } from '../../../node_modules/chess.js/dist/esm/chess.js';
 import { play } from '../../core/sounds.js';
+import { t } from '../../core/i18n.js';
 import { el } from '../../core/util.js';
 
 const BATCH_SIZE = 30;
@@ -21,23 +22,87 @@ const DURATIONS = {
 };
 const DEFAULT_DURATION = { race: 180, survival: 300 };
 
-const ANGLES = [
-  ['mix', 'Variado'],
-  ['mateIn1', 'Mate en 1'],
-  ['mateIn2', 'Mate en 2'],
-  ['mateIn3', 'Mate en 3'],
-  ['backRankMate', 'Mate de pasillo'],
-  ['fork', 'Horquilla'],
-  ['pin', 'Clavada'],
-  ['skewer', 'Ensartada'],
-  ['discoveredAttack', 'Ataque descubierto'],
-  ['hangingPiece', 'Pieza colgada'],
-  ['trappedPiece', 'Pieza atrapada'],
-  ['sacrifice', 'Sacrificio'],
-  ['opening', 'Apertura'],
-  ['middlegame', 'Medio juego'],
-  ['endgame', 'Final'],
+/** Every theme Lichess offers for puzzles, grouped like on its own training page. */
+const THEME_GROUPS = [
+  ['Fases', [['opening', 'Apertura'], ['middlegame', 'Medio juego'], ['endgame', 'Final']]],
+  [
+    'Motivos',
+    [
+      ['advancedPawn', 'Peón avanzado'],
+      ['attackingF2F7', 'Ataque a f2 o f7'],
+      ['attraction', 'Atracción'],
+      ['capturingDefender', 'Capturar al defensor'],
+      ['clearance', 'Despeje'],
+      ['collinearMove', 'Jugada colineal'],
+      ['defensiveMove', 'Jugada defensiva'],
+      ['deflection', 'Desviación'],
+      ['discoveredAttack', 'Ataque descubierto'],
+      ['discoveredCheck', 'Jaque descubierto'],
+      ['doubleCheck', 'Jaque doble'],
+      ['exposedKing', 'Rey expuesto'],
+      ['fork', 'Horquilla'],
+      ['hangingPiece', 'Pieza colgada'],
+      ['interference', 'Interferencia'],
+      ['intermezzo', 'Jugada intermedia'],
+      ['kingsideAttack', 'Ataque en el flanco de rey'],
+      ['pin', 'Clavada'],
+      ['queensideAttack', 'Ataque en el flanco de dama'],
+      ['quietMove', 'Jugada tranquila'],
+      ['sacrifice', 'Sacrificio'],
+      ['skewer', 'Ensartada'],
+      ['trappedPiece', 'Pieza atrapada'],
+      ['xRayAttack', 'Ataque de rayos X'],
+      ['zugzwang', 'Zugzwang'],
+    ],
+  ],
+  [
+    'Mates',
+    [
+      ['mate', 'Jaque mate'],
+      ['mateIn1', 'Mate en 1'],
+      ['mateIn2', 'Mate en 2'],
+      ['mateIn3', 'Mate en 3'],
+      ['mateIn4', 'Mate en 4'],
+      ['mateIn5', 'Mate en 5 o más'],
+      ['anastasiaMate', 'Mate de Anastasia'],
+      ['arabianMate', 'Mate árabe'],
+      ['backRankMate', 'Mate de pasillo'],
+      ['balestraMate', 'Mate de Balestra'],
+      ['blindSwineMate', 'Mate de los cerdos ciegos'],
+      ['bodenMate', 'Mate de Boden'],
+      ['cornerMate', 'Mate de esquina'],
+      ['doubleBishopMate', 'Mate de los dos alfiles'],
+      ['dovetailMate', 'Mate de cola de milano'],
+      ['epauletteMate', 'Mate de charreteras'],
+      ['hookMate', 'Mate del gancho'],
+      ['killBoxMate', 'Mate de la caja mortal'],
+      ['morphysMate', 'Mate de Morphy'],
+      ['operaMate', 'Mate de la ópera'],
+      ['pillsburysMate', 'Mate de Pillsbury'],
+      ['smotheredMate', 'Mate ahogado'],
+      ['swallowstailMate', 'Mate de cola de golondrina'],
+      ['triangleMate', 'Mate del triángulo'],
+      ['vukovicMate', 'Mate de Vuković'],
+    ],
+  ],
+  ['Movimientos especiales', [['castling', 'Enroque'], ['enPassant', 'Captura al paso'], ['promotion', 'Promoción'], ['underPromotion', 'Subpromoción']]],
+  ['Objetivo', [['advantage', 'Ventaja'], ['crushing', 'Ventaja decisiva'], ['equality', 'Igualdad']]],
+  ['Duración', [['oneMove', 'Una jugada'], ['short', 'Corto'], ['long', 'Largo'], ['veryLong', 'Muy largo']]],
+  [
+    'Finales',
+    [
+      ['bishopEndgame', 'Final de alfiles'],
+      ['knightEndgame', 'Final de caballos'],
+      ['pawnEndgame', 'Final de peones'],
+      ['queenEndgame', 'Final de damas'],
+      ['queenRookEndgame', 'Final de dama y torre'],
+      ['rookEndgame', 'Final de torres'],
+    ],
+  ],
+  ['Origen', [['master', 'Partidas de maestros'], ['masterVsMaster', 'Maestro contra maestro'], ['superGM', 'Partidas de súper GM']]],
 ];
+
+const THEME_LABELS = new Map([['mix', 'Variado'], ...THEME_GROUPS.flatMap(([, themes]) => themes)]);
 
 const DIFFICULTIES = [
   ['easiest', 'Muy fácil'],
@@ -46,57 +111,6 @@ const DIFFICULTIES = [
   ['harder', 'Difícil'],
   ['hardest', 'Muy difícil'],
 ];
-
-const THEME_NAMES = {
-  mate: 'mate',
-  mateIn1: 'mate en 1',
-  mateIn2: 'mate en 2',
-  mateIn3: 'mate en 3',
-  mateIn4: 'mate en 4',
-  mateIn5: 'mate en 5',
-  backRankMate: 'mate de pasillo',
-  smotheredMate: 'mate ahogado',
-  fork: 'horquilla',
-  pin: 'clavada',
-  skewer: 'ensartada',
-  discoveredAttack: 'ataque descubierto',
-  hangingPiece: 'pieza colgada',
-  trappedPiece: 'pieza atrapada',
-  sacrifice: 'sacrificio',
-  opening: 'apertura',
-  middlegame: 'medio juego',
-  endgame: 'final',
-  short: 'corto',
-  long: 'largo',
-  veryLong: 'muy largo',
-  oneMove: 'una jugada',
-  crushing: 'ventaja decisiva',
-  advantage: 'ventaja',
-  equality: 'igualdad',
-  defensiveMove: 'jugada defensiva',
-  quietMove: 'jugada tranquila',
-  deflection: 'desviación',
-  attraction: 'atracción',
-  clearance: 'despeje',
-  interference: 'interferencia',
-  zugzwang: 'zugzwang',
-  promotion: 'promoción',
-  advancedPawn: 'peón avanzado',
-  exposedKing: 'rey expuesto',
-  kingsideAttack: 'ataque al flanco de rey',
-  queensideAttack: 'ataque al flanco de dama',
-  doubleCheck: 'jaque doble',
-  attackingF2F7: 'ataque a f2/f7',
-  capturingDefender: 'capturar al defensor',
-  intermezzo: 'jugada intermedia',
-  xRayAttack: 'rayos X',
-  rookEndgame: 'final de torres',
-  pawnEndgame: 'final de peones',
-  queenEndgame: 'final de damas',
-  bishopEndgame: 'final de alfiles',
-  knightEndgame: 'final de caballos',
-  queenRookEndgame: 'final de dama y torre',
-};
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const formatTime = (ms) => {
@@ -144,7 +158,10 @@ export class PuzzleMode {
     this.angleSelect = el(
       'select',
       { className: 'field', onchange: () => this.resetQueue() },
-      ANGLES.map(([value, label]) => el('option', { value }, label))
+      el('option', { value: 'mix' }, t('Variado')),
+      THEME_GROUPS.map(([group, themes]) =>
+        el('optgroup', { label: t(group) }, themes.map(([value, label]) => el('option', { value }, t(label))))
+      )
     );
     this.difficultySelect = el(
       'select',
@@ -484,7 +501,7 @@ export class PuzzleMode {
 
   solved() {
     this.locked = true;
-    const themes = this.puzzle.themes.map((t) => THEME_NAMES[t] ?? t).join(', ');
+    const themes = this.puzzle.themes.map((theme) => (THEME_LABELS.has(theme) ? t(THEME_LABELS.get(theme)) : theme)).join(', ');
     if (this.run?.classic) {
       if (!this.failed) {
         this.stats.solved += 1;
