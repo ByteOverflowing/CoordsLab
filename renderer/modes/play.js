@@ -10,7 +10,7 @@ const RESPONSE_SPEEDS = [
   { name: 'Respuesta lenta (3 s)', ms: 3000 },
 ];
 
-const LEVELS = [
+export const LEVELS = [
   { name: 'Principiante (~800)', skill: 0, depth: 1 },
   { name: 'Fácil (~1000)', skill: 3, depth: 2 },
   { name: 'Aficionado (~1350)', elo: 1350, movetime: 250 },

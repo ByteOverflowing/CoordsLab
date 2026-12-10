@@ -1,6 +1,8 @@
 import { play } from '../core/sounds.js';
 import { collectTrainingLines } from './repertoire.js';
 import { el, shuffle } from '../core/util.js';
+import { t } from '../core/i18n.js';
+import { BookBot } from './book-bot.js';
 
 const OPPONENT_DELAY = 450;
 const WRONG_MOVE_DELAY = 750;
@@ -41,6 +43,8 @@ export class TrainerMode {
     this.lineMistakes = 0;
     this.hinted = false;
     this.stats = { correct: 0, mistakes: 0, perfect: 0, done: 0 };
+    this.section = 'repertoire';
+    this.bot = new BookBot(ctx);
     this.build();
   }
 
@@ -73,9 +77,21 @@ export class TrainerMode {
       perfect: el('div', { className: 'big' }, '0'),
     };
     this.autoNext = el('input', { type: 'checkbox', checked: true });
+    this.variantsToggle = el('input', {
+      type: 'checkbox',
+      onchange: () => {
+        this.ctx.settings.trainVariants = this.variantsToggle.checked;
+        this.ctx.store.save('settings', this.ctx.settings);
+        this.refreshSelect();
+        if (this.state.size > 0) this.setFeedback(t('El cambio se aplica al pulsar «Empezar entrenamiento».'));
+      },
+    });
     this.nextBtn = el('button', { className: 'btn primary', style: 'display:none', onclick: () => this.nextLine() }, 'Siguiente línea ▶');
     this.coverage = el('div', { className: 'coverage' });
-    this.root.append(
+    // The repertoire controls live in a box that disappears while the bot section is shown.
+    this.repBox = el(
+      'div',
+      { style: 'display:contents' },
       this.select,
       this.sideSelect,
       this.sideHint,
@@ -97,23 +113,57 @@ export class TrainerMode {
         el('div', {}, this.statEls.perfect, el('div', { className: 'muted' }, 'Líneas perfectas'))
       ),
       el('label', { className: 'check' }, this.autoNext, 'Pasar a la siguiente línea automáticamente'),
+      el('label', { className: 'check' }, this.variantsToggle, t('Entrenar también mis variantes')),
+      el(
+        'div',
+        { className: 'muted', style: 'font-size:12px' },
+        t('Cada jugada alternativa de tu lado pasa a ser una línea más. Cuando una línea se aparta de la principal, el programa te indica la primera jugada de la variante y desde ahí sigues con lo que está en el repertorio.')
+      ),
       el('h3', {}, 'Cobertura del repertorio'),
       this.coverage,
       el(
         'div',
         { className: 'muted', style: 'font-size:12px' },
-        'Solo se entrena la línea principal de tu lado (si tienes varias jugadas en una posición, cuenta la primera). Sí se entrenan todas las variantes del rival. El progreso se guarda.'
+        t('Por defecto solo se entrena la línea principal de tu lado (si tienes varias jugadas en una posición, cuenta la primera). Sí se entrenan todas las variantes del rival. El progreso se guarda.')
       )
     );
+    this.segRepertoire = el('button', { className: 'active', onclick: () => this.showSection('repertoire') }, t('Repertorio'));
+    this.segBot = el('button', { onclick: () => this.showSection('bot') }, t('Contra el bot'));
+    this.root.append(el('div', { className: 'seg' }, this.segRepertoire, this.segBot), this.repBox, this.bot.root);
+  }
+
+  showSection(name) {
+    if (name === this.section) return;
+    this.section = name;
+    this.segRepertoire.classList.toggle('active', name === 'repertoire');
+    this.segBot.classList.toggle('active', name === 'bot');
+    this.repBox.style.display = name === 'repertoire' ? 'contents' : 'none';
+    if (name === 'bot') {
+      clearTimeout(this.timer);
+      this.locked = true;
+      this.ctx.board.setArrows([]);
+      this.ctx.board.setMarks({});
+      this.bot.enter();
+      return;
+    }
+    this.bot.leave();
+    this.showRepertoireBoard();
+  }
+
+
+  /** The lines drilled for a repertoire and side, with or without the user's own variants. */
+  linesFor(rep, side) {
+    return collectTrainingLines(rep.root, side, { allVariants: this.variantsToggle.checked });
   }
 
   refreshSelect() {
+    this.variantsToggle.checked = this.ctx.settings.trainVariants === true;
     const reps = this.ctx.modes.repertoire.getRepertoires();
     const previous = this.select.value;
     this.select.innerHTML = '';
     for (const rep of reps) {
       this.select.append(
-        el('option', { value: rep.id }, `${rep.color === 'white' ? '♔' : '♚'} ${rep.name} (${collectTrainingLines(rep.root, rep.color === 'white' ? 'w' : 'b').length} líneas)`)
+        el('option', { value: rep.id }, `${rep.color === 'white' ? '♔' : '♚'} ${rep.name} (${this.linesFor(rep, rep.color === 'white' ? 'w' : 'b').length} líneas)`)
       );
     }
     if (reps.length === 0) this.select.append(el('option', { value: '' }, 'No hay repertorios todavía'));
@@ -154,7 +204,7 @@ export class TrainerMode {
   }
 
   savedDoneKeys(rep, side = this.sideSelect.value) {
-    const lines = new Set(collectTrainingLines(rep.root, side).map(lineKey));
+    const lines = new Set(this.linesFor(rep, side).map(lineKey));
     return (this.saved?.[this.progressKey(rep, side)] ?? []).filter((key) => lines.has(key));
   }
 
@@ -169,8 +219,8 @@ export class TrainerMode {
     const rep = this.selectedRepertoire();
     if (!rep) return;
     this.syncSideToRepertoire(false);
-    const total = collectTrainingLines(rep.root, this.sideSelect.value).length;
-    const sameSession = this.rep?.id === rep.id && this.userSide === this.sideSelect.value;
+    const total = this.linesFor(rep, this.sideSelect.value).length;
+    const sameSession = this.rep?.id === rep.id && this.userSide === this.sideSelect.value && this.sessionVariants === this.variantsToggle.checked;
     const done = sameSession ? total - this.pendingCount() : this.savedDoneKeys(rep).length;
     const partial = done > 0 && done < total;
     this.startBtn.textContent = partial ? `Continuar entrenamiento (${done}/${total})` : 'Empezar entrenamiento';
@@ -186,13 +236,14 @@ export class TrainerMode {
       this.setFeedback('Crea primero un repertorio en la pestaña «Repertorio».', 'bad');
       return;
     }
-    const lines = collectTrainingLines(rep.root, this.sideSelect.value);
+    const lines = this.linesFor(rep, this.sideSelect.value);
     if (lines.length === 0) {
       this.setFeedback('Ese repertorio está vacío.', 'bad');
       return;
     }
     clearTimeout(this.timer);
     this.userSide = this.sideSelect.value;
+    this.sessionVariants = this.variantsToggle.checked;
     let doneKeys = fresh ? [] : this.savedDoneKeys(rep, this.userSide);
     if (doneKeys.length >= lines.length) doneKeys = []; // Everything was done: start a new round.
     this.rep = rep;
@@ -301,10 +352,28 @@ export class TrainerMode {
     }
     if (this.isUserTurn()) {
       this.locked = false;
+      this.announceFork();
     } else {
       this.locked = true;
       this.timer = setTimeout(() => this.opponentMove(), OPPONENT_DELAY);
     }
+  }
+
+  /**
+   * With the user's variants on, a position of the user's side can have several repertoire moves and the
+   * program cannot know which one is wanted: it says which one this line follows. When that is a variant
+   * its move is shown, from there on the user carries on with what the repertoire contains.
+   */
+  announceFork() {
+    if (!this.sessionVariants || this.node.children.length < 2) return;
+    const expected = this.expectedSan();
+    const main = this.node.children[0].san;
+    if (expected === main) {
+      this.setFeedback(t('Aquí tu repertorio tiene varias jugadas: en esta línea toca la principal.'));
+      return;
+    }
+    this.setFeedback(t('Variante: aquí tu repertorio se bifurca. En esta línea juega {san} (la principal es {main}).', { san: expected, main }));
+    this.showExpectedArrows();
   }
 
   opponentMove() {
@@ -392,12 +461,17 @@ export class TrainerMode {
   // ---------- user input ----------
 
   canDrag(square) {
+    if (this.section === 'bot') return this.bot.canDrag(square);
     if (!this.rep || this.locked || !this.active) return false;
     const piece = this.ctx.chess.get(square);
     return !!piece && piece.color === this.userColor();
   }
 
   onUserMove(from, to, promotion) {
+    if (this.section === 'bot') {
+      this.bot.onUserMove(from, to, promotion);
+      return;
+    }
     const move = this.ctx.chess.move({ from, to, promotion });
     const expected = this.current.line[this.ply];
     this.ctx.render({ animate: false, lastMove: move });
@@ -433,7 +507,11 @@ export class TrainerMode {
     if (isAlternative) {
       // A valid but secondary move: not an error, it just is not what is trained here.
       this.ctx.board.setMarks({});
-      this.setFeedback(`↩ ${move.san} es una alternativa de tu repertorio. Aquí se entrena la jugada principal: ${expected}.`);
+      this.setFeedback(
+        this.sessionVariants
+          ? t('↩ {san} es otra variante de tu repertorio. En esta línea toca: {expected}.', { san: move.san, expected })
+          : `↩ ${move.san} es una alternativa de tu repertorio. Aquí se entrena la jugada principal: ${expected}.`
+      );
     } else {
       this.lineMistakes += 1;
       this.stats.mistakes += 1;
@@ -523,8 +601,17 @@ export class TrainerMode {
     this.ctx.cancelAnalysis();
     this.ctx.setEvalBar(null);
     this.ctx.board.setInteractive(true);
+    if (this.section === 'bot') {
+      this.bot.activate();
+      return;
+    }
     await this.loadSaved();
     this.refreshSelect();
+    this.showRepertoireBoard();
+  }
+
+  /** Repertoire section: resume the running session or show the empty start position. */
+  showRepertoireBoard() {
     if (this.rep && this.state.size > 0) {
       this.resume();
       return;
@@ -560,6 +647,7 @@ export class TrainerMode {
 
   deactivate() {
     this.active = false;
+    this.bot.deactivate();
     clearTimeout(this.timer);
     this.ctx.board.setArrows([]);
     this.ctx.board.setMarks({});

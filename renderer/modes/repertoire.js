@@ -19,14 +19,18 @@ export function collectLines(node, prefix = []) {
 }
 
 /**
- * Lines to drill for a given side. Where that side has several moves in the same position only
- * the main one (first child) is kept; where the other side has several, all of them are kept.
+ * Lines to drill for a given side. Where the other side has several moves, all of them are kept.
+ * Where this side has several moves in the same position only the main one (first child) is kept,
+ * unless `allVariants` is set: then every move of this side becomes its own line.
  */
-export function collectTrainingLines(node, userColor, ply = 0, prefix = []) {
-  if (node.children.length === 0) return prefix.length > 0 ? [prefix] : [];
-  const userMoves = (ply % 2 === 0) === (userColor === 'w');
-  const children = userMoves ? node.children.slice(0, 1) : node.children;
-  return children.flatMap((child) => collectTrainingLines(child, userColor, ply + 1, [...prefix, child.san]));
+export function collectTrainingLines(node, userColor, { allVariants = false } = {}) {
+  const walk = (current, ply, prefix) => {
+    if (current.children.length === 0) return prefix.length > 0 ? [prefix] : [];
+    const userMoves = (ply % 2 === 0) === (userColor === 'w');
+    const children = userMoves && !allVariants ? current.children.slice(0, 1) : current.children;
+    return children.flatMap((child) => walk(child, ply + 1, [...prefix, child.san]));
+  };
+  return walk(node, 0, []);
 }
 
 /** Merges a parsed PGN tree into a repertoire tree. */
