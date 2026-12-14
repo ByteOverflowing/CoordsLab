@@ -43,6 +43,8 @@ export class BookBot {
     this.outOfBook = false;
     this.token = 0;
     this.active = false;
+    this.setupOpen = true;
+    this.flipOverride = null;
     this.root = this.build();
   }
 
@@ -57,11 +59,12 @@ export class BookBot {
       'select',
       { className: 'field', onchange: () => this.refreshPositionInputs() },
       el('option', { value: 'start' }, t('Posición inicial')),
+      el('option', { value: 'board' }, t('Mover las piezas en el tablero')),
       el('option', { value: 'opening' }, t('Una apertura')),
       el('option', { value: 'custom' }, t('FEN o jugadas')),
       el('option', { value: 'analysis' }, t('La posición del análisis'))
     );
-    this.openingSelect = el('select', { className: 'field', style: 'display:none', onchange: () => this.syncColorToOpening() });
+    this.openingSelect = el('select', { className: 'field', style: 'display:none', onchange: () => { this.syncColorToOpening(); this.previewPosition(); } });
     for (const color of ['white', 'black']) {
       const group = el('optgroup', { label: color === 'white' ? t('Con blancas') : t('Con negras') });
       OPENINGS.forEach((opening, index) => {
@@ -69,11 +72,29 @@ export class BookBot {
       });
       this.openingSelect.append(group);
     }
-    this.customInput = el('input', { className: 'field', style: 'display:none', placeholder: t('FEN, o jugadas como 1.e4 c5 2.Nf3') });
+    this.customInput = el('input', {
+      className: 'field',
+      style: 'display:none',
+      placeholder: t('FEN, o jugadas como 1.e4 c5 2.Nf3'),
+      oninput: () => this.previewPosition(),
+    });
+    // Board set-up: both sides are moved by hand on the board until the wanted position is reached.
+    this.editBox = el(
+      'div',
+      { style: 'display:none;flex-direction:column;gap:6px' },
+      el('div', { className: 'muted', style: 'font-size:12px' }, t('Mueve las piezas en el tablero (juegas con los dos bandos). La partida empieza desde la posición que dejes.')),
+      el(
+        'div',
+        { className: 'row grow' },
+        el('button', { className: 'btn', onclick: () => this.undoSetup() }, t('↶ Deshacer')),
+        el('button', { className: 'btn', onclick: () => this.resetSetup() }, t('Reiniciar')),
+        el('button', { className: 'btn', onclick: () => this.flipBoard() }, t('⇅ Girar'))
+      )
+    );
 
     this.colorSelect = el(
       'select',
-      { className: 'field' },
+      { className: 'field', onchange: () => { this.flipOverride = null; this.render({ animate: false }); } },
       el('option', { value: 'w' }, t('Juego con blancas')),
       el('option', { value: 'b' }, t('Juego con negras')),
       el('option', { value: 'r' }, t('Color aleatorio'))
@@ -105,6 +126,7 @@ export class BookBot {
       this.positionKind,
       this.openingSelect,
       this.customInput,
+      this.editBox,
       this.colorSelect,
       this.levelSelect,
       this.dbSelect,
@@ -139,7 +161,50 @@ export class BookBot {
     const kind = this.positionKind.value;
     this.openingSelect.style.display = kind === 'opening' ? '' : 'none';
     this.customInput.style.display = kind === 'custom' ? '' : 'none';
+    this.editBox.style.display = kind === 'board' ? 'flex' : 'none';
     if (kind === 'opening') this.syncColorToOpening();
+    this.previewPosition();
+  }
+
+  /** True while the board is the set-up area: the user moves both sides by hand. */
+  get editing() {
+    return this.active && this.setupOpen && this.positionKind.value === 'board';
+  }
+
+  /** Shows the chosen position on the board so the user sees what the game will start from. */
+  previewPosition() {
+    if (!this.setupOpen || !this.active) return;
+    // "Mover las piezas" keeps whatever is on the board (it starts from the position shown before).
+    if (this.positionKind.value === 'board') {
+      this.render({ animate: false });
+      return;
+    }
+    const chess = this.chosenChess({ silent: true });
+    if (!chess) return;
+    this.model = chess;
+    this.ctx.chess = chess;
+    this.render({ animate: false });
+    this.refreshControls();
+  }
+
+  undoSetup() {
+    if (!this.editing || this.model.history().length === 0) return;
+    this.model.undo();
+    this.render({ animate: false });
+    this.refreshControls();
+  }
+
+  resetSetup() {
+    if (!this.editing) return;
+    this.model = new Chess();
+    this.ctx.chess = this.model;
+    this.render({ animate: false });
+    this.refreshControls();
+  }
+
+  flipBoard() {
+    this.flipOverride = !this.ctx.board.flipped;
+    this.render({ animate: false });
   }
 
   /** The side of the chosen opening is the natural side to practise it with. */
@@ -174,36 +239,42 @@ export class BookBot {
 
   // ---------- game lifecycle ----------
 
-  /** The chess position chosen in the setup, or null (with a message) when it is not valid. */
-  chosenPosition() {
+  /** The chess position chosen in the setup, or null when it is not valid (a message is shown unless `silent`). */
+  chosenChess({ silent = false } = {}) {
     const kind = this.positionKind.value;
     try {
+      if (kind === 'board') return this.model;
       if (kind === 'opening') {
         const chess = new Chess();
         for (const san of OPENINGS[Number(this.openingSelect.value)].moves.split(' ')) chess.move(san);
-        return chess.fen();
+        return chess;
       }
       if (kind === 'analysis') {
         const analysis = this.ctx.modes.analysis;
-        return new Chess(analysis.fens[analysis.index]).fen();
+        return new Chess(analysis.fens[analysis.index]);
       }
       if (kind === 'custom') {
         const text = this.customInput.value.trim();
-        if (text.includes('/')) return new Chess(text).fen();
+        if (text.includes('/')) return new Chess(text);
         const chess = new Chess();
         for (const san of text.replace(/\d+\.(\.\.)?/g, ' ').split(/\s+/).filter(Boolean)) chess.move(san);
-        return chess.fen();
+        return chess;
       }
     } catch {
-      this.setStatus(t('La posición o las jugadas no son válidas.'), 'bad');
+      if (!silent) this.setStatus(t('La posición o las jugadas no son válidas.'), 'bad');
       return null;
     }
-    return new Chess().fen();
+    return new Chess();
   }
 
   start() {
-    const fen = this.chosenPosition();
-    if (!fen) return;
+    const chosen = this.chosenChess();
+    if (!chosen) return;
+    if (chosen.isGameOver()) {
+      this.setStatus(t('Esa posición ya está terminada: elige otra.'), 'bad');
+      return;
+    }
+    const fen = chosen.fen();
     this.token += 1;
     this.ctx.engine.stop();
     this.startFen = fen;
@@ -217,6 +288,8 @@ export class BookBot {
     const choice = this.colorSelect.value;
     this.userColor = choice === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : choice;
     this.source.textContent = '';
+    this.setupOpen = false;
+    this.flipOverride = null;
     this.setup.style.display = 'none';
     play('game-start');
     this.render({ animate: false });
@@ -227,6 +300,7 @@ export class BookBot {
 
   /** Back to the setup form (the finished or running game stays on the board until a new one starts). */
   showSetup() {
+    this.setupOpen = true;
     this.setup.style.display = 'flex';
   }
 
@@ -239,7 +313,9 @@ export class BookBot {
     const { ctx } = this;
     const history = this.model.history({ verbose: true });
     ctx.render({ animate, lastMove: history[history.length - 1] ?? null });
-    ctx.board.setFlipped(this.userColor === 'b');
+    // Before the game starts the board faces the side chosen to play; "Girar" overrides it.
+    const side = this.setupOpen ? (this.colorSelect.value === 'b' ? 'b' : 'w') : this.userColor;
+    ctx.board.setFlipped(this.flipOverride ?? side === 'b');
     ctx.board.setArrows([]);
     ctx.setPlayers({ name: this.botLabel(), icon: '🤖' }, { name: ctx.settings.name || 'Jugador', icon: '🎓' });
   }
@@ -306,6 +382,7 @@ export class BookBot {
   // ---------- input ----------
 
   canDrag(square) {
+    if (this.editing) return this.model.get(square)?.color === this.model.turn();
     if (!this.active || !this.playing || this.thinking || this.model.turn() !== this.userColor) return false;
     const piece = this.model.get(square);
     return !!piece && piece.color === this.userColor;
@@ -313,6 +390,12 @@ export class BookBot {
 
   onUserMove(from, to, promotion) {
     const move = this.model.move({ from, to, promotion });
+    if (this.editing) {
+      this.ctx.render({ animate: false, lastMove: move });
+      this.ctx.playMoveSound(move, false);
+      this.refreshControls();
+      return;
+    }
     this.afterMove(move, false);
   }
 
@@ -419,7 +502,8 @@ export class BookBot {
     ctx.board.setInteractive(true);
     ctx.board.setMarks({});
     ctx.chess = this.model;
-    this.render({ animate: false });
+    if (this.setupOpen && this.result === null) this.previewPosition();
+    else this.render({ animate: false });
     if (this.playing && this.model.turn() !== this.userColor) this.botMove();
   }
 

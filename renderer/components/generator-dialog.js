@@ -32,12 +32,21 @@ export function askGenerator({ repertoire, pathLabel, defaultElo, loggedIn }) {
 
     const openingSelect = el('select', { className: 'field' });
     for (const [label, color] of [['Con blancas', 'white'], ['Con negras', 'black']]) {
-      const group = el('optgroup', { label });
+      const group = el('optgroup', { label: t(label) });
       OPENINGS.forEach((opening, index) => {
         if (opening.color === color) group.append(el('option', { value: index }, opening.name));
       });
       openingSelect.append(group);
     }
+    // The side the repertoire is for: the opening's own side by default, but it can be studied from the other one.
+    const openingSide = el(
+      'select',
+      { className: 'field' },
+      el('option', { value: 'white' }, t('♔ Punto de vista: blancas')),
+      el('option', { value: 'black' }, t('♚ Punto de vista: negras'))
+    );
+    const openingSideHelp = el('div', { className: 'muted', style: 'font-size:12px' }, t('Juegas ese bando; el generador crea las variantes más comunes del rival (el bando contrario).'));
+    const openingExtra = el('div', { style: 'display:flex;flex-direction:column;gap:6px' }, openingSelect, openingSide, openingSideHelp);
     const scratchColor = el(
       'select',
       { className: 'field' },
@@ -64,7 +73,7 @@ export function askGenerator({ repertoire, pathLabel, defaultElo, loggedIn }) {
     const sizeSelect = el('select', { className: 'field' }, Object.entries(SIZES).map(([value, size]) => el('option', { value, selected: value === 'medium' }, `Tamaño: ${size.label.toLowerCase()} (${SIZE_TIME[value]})`)));
 
     const currentBlock = radio('current', repertoire ? `Desde la posición actual de «${repertoire.name}»` : 'Desde la posición actual', repertoire ? `Posición: ${pathLabel || 'inicial'}. Solo se añade lo que falte.` : 'Primero crea o elige un repertorio.');
-    const openingBlock = radio('opening', 'Elegir una apertura', 'Se crea un repertorio nuevo a partir de esa apertura.', openingSelect);
+    const openingBlock = radio('opening', 'Elegir una apertura', 'Se crea un repertorio nuevo a partir de esa apertura.', openingExtra);
     const scratchBlock = radio('scratch', 'Desde cero', 'Con blancas elige tus primeras jugadas; con negras cubre las primeras jugadas más comunes del rival.', scratchColor);
     const nameRow = el('div', {}, nameInput);
     const levelBox = el('div', { className: 'gen-level' }, eloInput, eloRange, speedSelect);
@@ -76,7 +85,7 @@ export function askGenerator({ repertoire, pathLabel, defaultElo, loggedIn }) {
     function refresh() {
       const start = selectedStart();
       nameRow.style.display = start === 'current' ? 'none' : '';
-      openingSelect.style.display = start === 'opening' ? '' : 'none';
+      openingExtra.style.display = start === 'opening' ? '' : 'none';
       scratchColor.style.display = start === 'scratch' ? '' : 'none';
       levelBox.style.display = sourceSelect.value === 'lichess' ? '' : 'none';
       const elo = Number(eloInput.value) || defaultElo;
@@ -85,15 +94,23 @@ export function askGenerator({ repertoire, pathLabel, defaultElo, loggedIn }) {
       if (start === 'opening') nameInput.placeholder = `${OPENINGS[Number(openingSelect.value)].name} (generado)`;
       else if (start === 'scratch') nameInput.placeholder = 'Repertorio generado';
     }
-    openingSelect.addEventListener('change', refresh);
+    // Picking another opening resets the side to the one that plays it.
+    const syncSideToOpening = () => {
+      openingSide.value = OPENINGS[Number(openingSelect.value)].color;
+    };
+    openingSelect.addEventListener('change', () => {
+      syncSideToOpening();
+      refresh();
+    });
+    syncSideToOpening();
 
     const finish = (accepted) => {
       overlay.remove();
       if (!accepted) return resolve(null);
       const start = selectedStart();
       const opening = OPENINGS[Number(openingSelect.value)];
-      const color = start === 'current' ? repertoire.color : start === 'opening' ? opening.color : scratchColor.value;
-      const name = nameInput.value.trim() || (start === 'opening' ? `${opening.name} (generado)` : 'Repertorio generado');
+      const color = start === 'current' ? repertoire.color : start === 'opening' ? openingSide.value : scratchColor.value;
+      const name = nameInput.value.trim() || (start === 'opening' ? `${opening.name} (generado${color === opening.color ? '' : `, ${color === 'white' ? 'blancas' : 'negras'}`})` : 'Repertorio generado');
       resolve({
         start,
         opening,

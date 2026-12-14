@@ -12,3 +12,4 @@ _site/
 
 android-signing.local/
 *.jks
+tools/ml/data/

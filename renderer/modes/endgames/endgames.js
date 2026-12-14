@@ -10,6 +10,7 @@ const MASTERED_STREAK = 3;
 const FILES = 'abcdefgh';
 
 const RANK_TEXT = { 0: 'perdida', 2: 'tablas', 4: 'ganada' };
+const RESULT_MARGIN_CP = 150;
 
 const rand = (n) => Math.floor(Math.random() * n);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -94,8 +95,13 @@ class Oracle {
     this.engine = engine;
   }
 
+  /** Centipawns from the mover's point of view (mates count as ±10000). */
+  povCp(score, mover) {
+    return scoreToCp(score) * (mover === 'w' ? 1 : -1);
+  }
+
   rankFromScore(score, mover) {
-    const cp = scoreToCp(score) * (mover === 'w' ? 1 : -1);
+    const cp = this.povCp(score, mover);
     return cp >= 200 ? 4 : cp > -200 ? 2 : 0;
   }
 
@@ -115,7 +121,7 @@ class Oracle {
       try {
         const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
         chess.undo();
-        moves.push({ uci, san: move.san, rank: this.rankFromScore(line.score, mover), dtm: this.plies(line.score, mover) });
+        moves.push({ uci, san: move.san, rank: this.rankFromScore(line.score, mover), cp: this.povCp(line.score, mover), dtm: this.plies(line.score, mover) });
       } catch {
         // Ignore unparsable lines.
       }
@@ -138,20 +144,28 @@ class Oracle {
   }
 
   /** Outcome of `move` (a chess.js move) played in the position described by `info`. */
-  async rankOf(info, fenBefore, move) {
+  async rankOf(info, fenBefore, move, depth = 10) {
     const uci = move.from + move.to + (move.promotion ?? '');
     const entry = info.moves.find((m) => m.uci === uci);
     if (entry) return entry;
     const chess = new Chess(fenBefore);
     chess.move({ from: move.from, to: move.to, promotion: move.promotion });
-    const after = await this.engine.analyze(chess.fen(), { depth: 10, multipv: 1 });
+    const after = await this.engine.analyze(chess.fen(), { depth, multipv: 1 });
     const mover = fenBefore.split(' ')[1];
     const rank = after.lines[0] ? this.rankFromScore(after.lines[0].score, mover) : info.rank;
+    const cp = after.lines[0] ? this.povCp(after.lines[0].score, mover) : info.moves[0]?.cp ?? 0;
     // The opponent is to move after `move`: a mate for the mover appears with the mover's sign.
     const mate = after.lines[0]?.score.mate;
     const winning = mate !== undefined && (mate > 0) === (mover === 'w');
     const dtm = mate === 0 ? 0 : winning ? Math.abs(mate) * 2 : null;
-    return { uci, san: move.san, rank, dtm };
+    return { uci, san: move.san, rank, cp, dtm };
+  }
+
+  /** The same judgement with a deeper search, to confirm a move before it is called a mistake. */
+  async confirm(fenBefore, move) {
+    const info = await this.probe(fenBefore, { depth: 18, multipv: 8 });
+    const entry = await this.rankOf(info, fenBefore, move, 16);
+    return { info, entry, best: info.moves[0] ?? entry };
   }
 }
 
@@ -405,13 +419,21 @@ export class EndgamesMode {
 
     this.setFeedback('Comprobando la jugada…');
     const info = await session.probe;
-    const entry = await this.oracle.rankOf(info, fenBefore, move);
+    let entry = await this.oracle.rankOf(info, fenBefore, move);
     if (token !== this.token) return;
-    const best = info.moves[0] ?? entry;
+    let best = info.moves[0] ?? entry;
 
-    if (entry.rank < best.rank) {
-      this.rejectMove(move, info, entry, best, token);
-      return;
+    // A quick search near the win/draw/loss limits can mislabel a good move: confirm with a deeper one first.
+    if (this.throwsResultAway(entry, best)) {
+      this.setFeedback('Revisando la jugada con más profundidad…');
+      const deep = await this.oracle.confirm(fenBefore, move);
+      if (token !== this.token) return;
+      entry = deep.entry;
+      best = deep.best;
+      if (this.throwsResultAway(entry, best)) {
+        this.rejectMove(move, deep.info, entry, best, token);
+        return;
+      }
     }
     session.userMoves += 1;
     this.ctx.board.setMarks({ [move.to]: 'good' });
@@ -424,6 +446,14 @@ export class EndgamesMode {
       'ok'
     );
     this.afterGoodMove(move, token);
+  }
+
+  /**
+   * True when the move drops to a worse outcome class (won, drawn, lost) by a clear margin. Two scores on either
+   * side of a class limit that are close together are the same position for practical purposes.
+   */
+  throwsResultAway(entry, best) {
+    return entry.rank < best.rank && best.cp - entry.cp >= RESULT_MARGIN_CP;
   }
 
   /** Explains why the move throws the result away and takes it back. */

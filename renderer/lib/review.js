@@ -1,5 +1,6 @@
 import { Chess } from '../../node_modules/chess.js/dist/esm/chess.js';
 import { scoreToCp, winPercent } from '../core/engine.js';
+import { gameAccuracy } from './accuracy.js';
 
 /**
  * Pure game-review logic shared by the Analysis tab and the player profile: move classification,
@@ -126,7 +127,6 @@ export async function evaluatePositions(engine, fens, { depth = REVIEW_DEPTH, on
  */
 export function computeReview({ evals, plies, fens }) {
   const classes = [null];
-  const accuracy = { w: [], b: [] };
   const counts = { w: {}, b: {} };
   for (let ply = 1; ply < evals.length; ply += 1) {
     const sign = ply % 2 === 1 ? 1 : -1;
@@ -147,9 +147,9 @@ export function computeReview({ evals, plies, fens }) {
       if (brilliant) result.kind = 'brilliant';
     }
     classes.push(result);
-    accuracy[side].push(moveAccuracy(result.loss));
     counts[side][result.kind] = (counts[side][result.kind] ?? 0) + 1;
   }
-  const mean = (values) => (values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length);
-  return { evals, classes, accuracy: { w: mean(accuracy.w), b: mean(accuracy.b) }, counts };
+  // Lichess's formula, so the figure matches the one Lichess shows and feeds the rating estimate.
+  const accuracy = gameAccuracy(evals.map((entry) => winPercent(scoreToCp(entry.score))));
+  return { evals, classes, accuracy, counts };
 }

@@ -222,6 +222,14 @@ ctx.requestAnalysis = (fen = ctx.chess.fen(), { depth = 18, multipv = 3 } = {}) 
   const token = (ctx.analysisToken += 1);
   if (!ctx.liveAnalysis || !ctx.engine.ready) return;
 
+  // A finished position has nothing to search: the engine would answer "(none)" and the bar would keep the old score.
+  const probe = new Chess(fen);
+  if (probe.isGameOver()) {
+    ctx.setEvalBar(probe.isCheckmate() ? { cp: probe.turn() === 'w' ? -10000 : 10000 } : { cp: 0 });
+    ctx.onEngineLines?.([], fen);
+    return;
+  }
+
   // Engine output arrives many times per second; repainting the panel that often competes with
   // piece dragging, so updates are limited to ~5 per second (the first one goes out at once) and
   // held while a piece is being dragged.

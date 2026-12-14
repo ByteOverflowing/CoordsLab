@@ -13,6 +13,7 @@ export function formatScore(score) {
   if (score.mate !== undefined) {
     return score.mate === 0 ? '#' : `${score.mate > 0 ? '' : '-'}M${Math.abs(score.mate)}`;
   }
+  if (Math.abs(score.cp ?? 0) >= 10000) return '#'; // A finished game scored as mate
   const value = (score.cp ?? 0) / 100;
   return `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
 }
@@ -52,6 +53,12 @@ export class Engine {
   async start(variant) {
     this.variant = variant;
     this.ready = false;
+    // The previous engine is gone and will never answer: release its search so the new one is not left waiting for it.
+    const stale = this.job;
+    this.job = null;
+    this.pendingStart = null;
+    this.readyResolvers = [];
+    stale?.resolve({ lines: [], best: null });
     await window.api.startEngine(variant);
     const wait = new Promise((resolve) => this.readyResolvers.push(resolve));
     window.api.sendEngine('uci');

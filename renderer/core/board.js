@@ -61,6 +61,7 @@ export class Board {
       if (event.button === 2) this.endShape(event);
     });
     window.addEventListener('pointercancel', () => this.cancelDrag());
+    window.addEventListener('blur', () => this.cancelDrag());
   }
 
   // ---------- coordinates ----------
@@ -437,6 +438,11 @@ export class Board {
   /** Pointer moves are coalesced to one update per animation frame. */
   onPointerMove(event) {
     if (!this.drag) return;
+    // The button was released where no pointerup reached the window (outside it, over a dialog): drop the stuck drag.
+    if (event.buttons === 0 && event.pointerType === 'mouse') {
+      this.cancelDrag();
+      return;
+    }
     this.pendingMove = { x: event.clientX, y: event.clientY };
     if (this.moveFrame) return;
     this.moveFrame = requestAnimationFrame(() => {
